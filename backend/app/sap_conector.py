@@ -350,9 +350,10 @@ def montar_planilha(dados: dict, ultima_carga: bytes | None) -> bytes:
             for k in l:
                 if k not in cols:
                     cols.append(k)
+        from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
         ws.append(cols)
         for l in linhas:
-            ws.append([_valor(l.get(k)) for k in cols])
+            ws.append([ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v := _valor(l.get(k)), str) else v for k in cols])
     if ultima_carga:
         ant = openpyxl.load_workbook(io.BytesIO(ultima_carga), read_only=True, data_only=True)
         for nome in ant.sheetnames:
