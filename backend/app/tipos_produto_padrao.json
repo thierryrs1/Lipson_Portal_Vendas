@@ -1,0 +1,506 @@
+{
+ "tipos": [
+  "SERVIÇO / ANÁLISE",
+  "INFANTIL",
+  "FLACONETE / AMOSTRA",
+  "STICK / BASTÃO",
+  "PROTETOR SOLAR",
+  "SHAMPOO",
+  "PERFUMARIA",
+  "MÁSCARA / TRATAMENTO CAPILAR",
+  "CONDICIONADOR",
+  "SABONETE",
+  "ÓLEO",
+  "MAQUIAGEM",
+  "HIDRATANTE / CUIDADOS",
+  "OUTROS",
+  "COMPACTADOS"
+ ],
+ "palavras": [
+  {
+   "prioridade": 1,
+   "palavra": "SERVICO",
+   "tipo": "SERVIÇO / ANÁLISE"
+  },
+  {
+   "prioridade": 2,
+   "palavra": "ANALISE TEC",
+   "tipo": "SERVIÇO / ANÁLISE"
+  },
+  {
+   "prioridade": 3,
+   "palavra": "ZIBABY",
+   "tipo": "INFANTIL"
+  },
+  {
+   "prioridade": 4,
+   "palavra": "ASSADURA",
+   "tipo": "INFANTIL"
+  },
+  {
+   "prioridade": 5,
+   "palavra": "PARA BEBES",
+   "tipo": "INFANTIL"
+  },
+  {
+   "prioridade": 6,
+   "palavra": "CABECA AOS PES",
+   "tipo": "INFANTIL"
+  },
+  {
+   "prioridade": 7,
+   "palavra": "FLACONETE",
+   "tipo": "FLACONETE / AMOSTRA"
+  },
+  {
+   "prioridade": 8,
+   "palavra": "AMOSTRA",
+   "tipo": "FLACONETE / AMOSTRA"
+  },
+  {
+   "prioridade": 9,
+   "palavra": "AMOST",
+   "tipo": "FLACONETE / AMOSTRA"
+  },
+  {
+   "prioridade": 10,
+   "palavra": "AMS ",
+   "tipo": "FLACONETE / AMOSTRA"
+  },
+  {
+   "prioridade": 11,
+   "palavra": "AMO ",
+   "tipo": "FLACONETE / AMOSTRA"
+  },
+  {
+   "prioridade": 12,
+   "palavra": "AMOS ",
+   "tipo": "FLACONETE / AMOSTRA"
+  },
+  {
+   "prioridade": 13,
+   "palavra": "SACHET",
+   "tipo": "FLACONETE / AMOSTRA"
+  },
+  {
+   "prioridade": 14,
+   "palavra": "TESTADOR",
+   "tipo": "FLACONETE / AMOSTRA"
+  },
+  {
+   "prioridade": 15,
+   "palavra": "X1ML",
+   "tipo": "FLACONETE / AMOSTRA"
+  },
+  {
+   "prioridade": 16,
+   "palavra": "X0,8ML",
+   "tipo": "FLACONETE / AMOSTRA"
+  },
+  {
+   "prioridade": 17,
+   "palavra": "X 0,8ML",
+   "tipo": "FLACONETE / AMOSTRA"
+  },
+  {
+   "prioridade": 18,
+   "palavra": "X8ML",
+   "tipo": "FLACONETE / AMOSTRA"
+  },
+  {
+   "prioridade": 19,
+   "palavra": "1ML ",
+   "tipo": "FLACONETE / AMOSTRA"
+  },
+  {
+   "prioridade": 20,
+   "palavra": "DEMO ",
+   "tipo": "FLACONETE / AMOSTRA"
+  },
+  {
+   "prioridade": 21,
+   "palavra": "STICK",
+   "tipo": "STICK / BASTÃO"
+  },
+  {
+   "prioridade": 22,
+   "palavra": "BASTAO",
+   "tipo": "STICK / BASTÃO"
+  },
+  {
+   "prioridade": 23,
+   "palavra": "COMPACTO",
+   "tipo": "COMPACTADOS"
+  },
+  {
+   "prioridade": 24,
+   "palavra": "SPF",
+   "tipo": "PROTETOR SOLAR"
+  },
+  {
+   "prioridade": 25,
+   "palavra": "PROTETOR SOLAR FPS 95 COR ",
+   "tipo": "STICK / BASTÃO"
+  },
+  {
+   "prioridade": 26,
+   "palavra": "PROT SOL",
+   "tipo": "PROTETOR SOLAR"
+  },
+  {
+   "prioridade": 27,
+   "palavra": "PROTSOL",
+   "tipo": "PROTETOR SOLAR"
+  },
+  {
+   "prioridade": 28,
+   "palavra": "SUNLESS",
+   "tipo": "PROTETOR SOLAR"
+  },
+  {
+   "prioridade": 29,
+   "palavra": "SHAMPOO",
+   "tipo": "SHAMPOO"
+  },
+  {
+   "prioridade": 30,
+   "palavra": "SHAMP",
+   "tipo": "SHAMPOO"
+  },
+  {
+   "prioridade": 31,
+   "palavra": "SPLASH",
+   "tipo": "PERFUMARIA"
+  },
+  {
+   "prioridade": 32,
+   "palavra": "EDP",
+   "tipo": "PERFUMARIA"
+  },
+  {
+   "prioridade": 33,
+   "palavra": "EDT",
+   "tipo": "PERFUMARIA"
+  },
+  {
+   "prioridade": 34,
+   "palavra": "DES COL",
+   "tipo": "PERFUMARIA"
+  },
+  {
+   "prioridade": 35,
+   "palavra": "DEO COL",
+   "tipo": "PERFUMARIA"
+  },
+  {
+   "prioridade": 36,
+   "palavra": "DESODORANTE COL",
+   "tipo": "PERFUMARIA"
+  },
+  {
+   "prioridade": 37,
+   "palavra": "COLONIA",
+   "tipo": "PERFUMARIA"
+  },
+  {
+   "prioridade": 38,
+   "palavra": "PARF",
+   "tipo": "PERFUMARIA"
+  },
+  {
+   "prioridade": 39,
+   "palavra": "DEO BD",
+   "tipo": "PERFUMARIA"
+  },
+  {
+   "prioridade": 40,
+   "palavra": "MASCARA CAP",
+   "tipo": "MÁSCARA / TRATAMENTO CAPILAR"
+  },
+  {
+   "prioridade": 41,
+   "palavra": "MASCARA DE TRAT",
+   "tipo": "MÁSCARA / TRATAMENTO CAPILAR"
+  },
+  {
+   "prioridade": 42,
+   "palavra": "MASC LIQ",
+   "tipo": "MÁSCARA / TRATAMENTO CAPILAR"
+  },
+  {
+   "prioridade": 43,
+   "palavra": "SPR TRAT",
+   "tipo": "MÁSCARA / TRATAMENTO CAPILAR"
+  },
+  {
+   "prioridade": 44,
+   "palavra": "FIN CAP",
+   "tipo": "MÁSCARA / TRATAMENTO CAPILAR"
+  },
+  {
+   "prioridade": 45,
+   "palavra": "LEAVE",
+   "tipo": "MÁSCARA / TRATAMENTO CAPILAR"
+  },
+  {
+   "prioridade": 46,
+   "palavra": "CAPILAR",
+   "tipo": "MÁSCARA / TRATAMENTO CAPILAR"
+  },
+  {
+   "prioridade": 47,
+   "palavra": "HAIR",
+   "tipo": "MÁSCARA / TRATAMENTO CAPILAR"
+  },
+  {
+   "prioridade": 48,
+   "palavra": "MY PROTECTION",
+   "tipo": "MÁSCARA / TRATAMENTO CAPILAR"
+  },
+  {
+   "prioridade": 49,
+   "palavra": "CONDICIONADOR",
+   "tipo": "CONDICIONADOR"
+  },
+  {
+   "prioridade": 50,
+   "palavra": "CONDICIONANTE",
+   "tipo": "CONDICIONADOR"
+  },
+  {
+   "prioridade": 51,
+   "palavra": "COND ",
+   "tipo": "CONDICIONADOR"
+  },
+  {
+   "prioridade": 52,
+   "palavra": "SABONETE",
+   "tipo": "SABONETE"
+  },
+  {
+   "prioridade": 53,
+   "palavra": "SAB ",
+   "tipo": "SABONETE"
+  },
+  {
+   "prioridade": 54,
+   "palavra": "BODY WASH",
+   "tipo": "SABONETE"
+  },
+  {
+   "prioridade": 55,
+   "palavra": "HAND WASH",
+   "tipo": "SABONETE"
+  },
+  {
+   "prioridade": 56,
+   "palavra": "BATH",
+   "tipo": "SABONETE"
+  },
+  {
+   "prioridade": 57,
+   "palavra": "BANHO",
+   "tipo": "SABONETE"
+  },
+  {
+   "prioridade": 58,
+   "palavra": "OLEO",
+   "tipo": "ÓLEO"
+  },
+  {
+   "prioridade": 59,
+   "palavra": "OIL",
+   "tipo": "ÓLEO"
+  },
+  {
+   "prioridade": 60,
+   "palavra": "CILIOS",
+   "tipo": "MAQUIAGEM"
+  },
+  {
+   "prioridade": 61,
+   "palavra": "MULTIFUNCIONAL",
+   "tipo": "MAQUIAGEM"
+  },
+  {
+   "prioridade": 62,
+   "palavra": "CONTORNO",
+   "tipo": "MAQUIAGEM"
+  },
+  {
+   "prioridade": 63,
+   "palavra": "BASE ",
+   "tipo": "MAQUIAGEM"
+  },
+  {
+   "prioridade": 64,
+   "palavra": "BLUSH",
+   "tipo": "MAQUIAGEM"
+  },
+  {
+   "prioridade": 65,
+   "palavra": "CORRETIVO",
+   "tipo": "MAQUIAGEM"
+  },
+  {
+   "prioridade": 66,
+   "palavra": "ILUMINADOR",
+   "tipo": "MAQUIAGEM"
+  },
+  {
+   "prioridade": 67,
+   "palavra": "GLOSS",
+   "tipo": "MAQUIAGEM"
+  },
+  {
+   "prioridade": 68,
+   "palavra": "LABIAL",
+   "tipo": "MAQUIAGEM"
+  },
+  {
+   "prioridade": 69,
+   "palavra": "BATOM",
+   "tipo": "MAQUIAGEM"
+  },
+  {
+   "prioridade": 70,
+   "palavra": "PO ",
+   "tipo": "MAQUIAGEM"
+  },
+  {
+   "prioridade": 71,
+   "palavra": "SOMBRA",
+   "tipo": "MAQUIAGEM"
+  },
+  {
+   "prioridade": 72,
+   "palavra": "BRONZER",
+   "tipo": "MAQUIAGEM"
+  },
+  {
+   "prioridade": 73,
+   "palavra": "HIDRAT",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 74,
+   "palavra": "LOCAO",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 75,
+   "palavra": "LOTION",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 76,
+   "palavra": "CREME",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 77,
+   "palavra": "HYDRA",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 78,
+   "palavra": "SERUM",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 79,
+   "palavra": "GEL",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 80,
+   "palavra": "EMOLIENTE",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 81,
+   "palavra": "BODY",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 82,
+   "palavra": "CORP",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 83,
+   "palavra": "MAO",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 84,
+   "palavra": "FLUIDO",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 85,
+   "palavra": "MOUSSE",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 86,
+   "palavra": "BALM",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 87,
+   "palavra": "ANTIESTRIAS",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 88,
+   "palavra": "REFIRMANTE",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 89,
+   "palavra": "REPARADOR",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 90,
+   "palavra": "BRUMA",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 91,
+   "palavra": "POMADA",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 92,
+   "palavra": "ANTIATRITO",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 93,
+   "palavra": "MASCARA FACIAL",
+   "tipo": "HIDRATANTE / CUIDADOS"
+  },
+  {
+   "prioridade": 94,
+   "palavra": "PROTETOR SOLAR FPS",
+   "tipo": "STICK / BASTÃO"
+  },
+  {
+   "prioridade": 95,
+   "palavra": "PROTETOR SOLAR",
+   "tipo": "PROTETOR SOLAR"
+  },
+  {
+   "prioridade": 96,
+   "palavra": "PROTETOR SOLAR HIDRATANTE",
+   "tipo": "PROTETOR SOLAR"
+  },
+  {
+   "prioridade": 97,
+   "palavra": "PROTETOR SOLAR COM COR FPS50",
+   "tipo": "STICK / BASTÃO"
+  }
+ ]
+}

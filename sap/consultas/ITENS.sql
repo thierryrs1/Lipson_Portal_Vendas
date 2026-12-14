@@ -1,0 +1,37 @@
+SELECT
+    "ItemCode", "ItemName",
+    "PrcrmntMtd"             "TipoCompra",
+    "PlaningSys"             "PlanejadoMRP",
+    "InvntItem"              "ItemDeEstoque",
+    "U_beas_dispo"           "DisposicaoBeas",
+    "U_SPS_WMS_NAOEMPENHAR"  "NaoEmpenhar",
+    "InvntryUom"             "UMEstoque",
+    "U_beas_me_verbr"        "UMConsumo",
+    "ManBtchNum"             "ControlaLote",
+    "U_beas_ver"             "VersaoEstrutura",
+    "U_SPS_Referencia"       "RefCliente",
+    (SELECT B."ItmsGrpNam" FROM OITB B WHERE B."ItmsGrpCod" = OITM."ItmsGrpCod") "GrupoItem",
+    "MinLevel"               "EstoqueMinimo",
+    "MinOrdrQty"             "LoteMinimoCompra",
+    "OrdrMulti"              "MultiploCompra",
+    "NumInBuy"               "FatorCompra",
+    "U_SPS_TpOp"             "TipoOperacao",
+    "U_SPS_MP_CONT"          "MPControlada",
+    "CardCode"               "FornecedorPadrao",
+    "BuyUnitMsr"             "UMCompra",
+    "SalUnitMsr"             "UMVenda",
+    "NumInSale"              "ItensPorUnidadeVenda",
+    "U_SPS_DescA"            "DescA",
+    "U_SPS_DescB"            "DescB",
+    "U_SPS_DescC"            "DescC",
+    "U_SPS_DescD"            "DescD",
+    "U_SPS_DescE"            "DescE",
+    "U_SPS_DescF"            "DescF",
+    "U_SPS_DescFree"         "DescLivre",
+    "U_SPS_SubGrupo"         "SubGrupo",
+    (SELECT MAX(U."Descr") FROM UFD1 U INNER JOIN CUFD F ON F."TableID" = U."TableID" AND F."FieldID" = U."FieldID"
+      WHERE U."TableID" = 'OITM' AND F."AliasID" = 'SPS_SubGrupo' AND U."FldValue" = OITM."U_SPS_SubGrupo") "SubGrupoNome",
+    NULL                     "TipoProduto"
+FROM OITM
+WHERE "InvntItem" = 'Y'
+ORDER BY "ItemCode"

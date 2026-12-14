@@ -1,0 +1,151 @@
+<mvc:View
+    controllerName="sps.portal.controller.Main"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:tnt="sap.tnt">
+    <tnt:ToolPage id="toolPage">
+        <tnt:header>
+            <tnt:ToolHeader>
+                <Button icon="sap-icon://menu2" type="Transparent" press="onToggleSideNav"/>
+                <Title text="Portal de Vendas &amp; PCP - SPS (UI5)" level="H5"/>
+                <ToolbarSpacer/>
+                <Select id="selCliente" items="{session>/clientes}" change="onTrocarCliente" width="220px">
+                    <core:Item xmlns:core="sap.ui.core" key="{session>id}" text="{session>nome}"/>
+                </Select>
+                <Text text="{session>/usuario/nome}" class="sapUiSmallMarginBegin"/>
+                <Button text="Sair" icon="sap-icon://log" type="Transparent" press="onLogout"/>
+            </tnt:ToolHeader>
+        </tnt:header>
+        <tnt:sideContent>
+            <tnt:SideNavigation id="sideNav" itemSelect="onItemSelect" selectedKey="visao">
+                <tnt:NavigationList>
+                    <tnt:NavigationListItem text="Visão Geral" icon="sap-icon://home" key="visao"/>
+                    <tnt:NavigationListItem text="Pedidos &amp; Carteira" icon="sap-icon://sales-order" key="pedidos"/>
+                    <tnt:NavigationListItem text="Insumos &amp; Estoque" icon="sap-icon://inventory" key="insumos"/>
+                    <tnt:NavigationListItem text="Clientes" icon="sap-icon://customer" key="clientes"/>
+                    <tnt:NavigationListItem text="Conexão SAP (HANA / SL)" icon="sap-icon://connected" key="sap"/>
+                </tnt:NavigationList>
+            </tnt:SideNavigation>
+        </tnt:sideContent>
+        <tnt:mainContents>
+            <NavContainer id="navContainer">
+                <Page id="pageVisao" title="Visão Geral">
+                    <content>
+                        <VBox class="sapUiSmallMargin">
+                            <MessageStrip
+                                text="Portal SPS em SAP UI5 Bootstrap conectado ao SAP HANA e Service Layer."
+                                type="Success"
+                                showIcon="true"
+                                class="sapUiSmallMarginBottom"/>
+                            <Panel headerText="Resumo da Sessão e Integração">
+                                <content>
+                                    <VBox class="sapUiSmallMargin">
+                                        <Text text="Usuário: {session>/usuario/login} ({session>/usuario/perfil})"/>
+                                        <Text text="Modo SAP: {session>/sapConfig/modo}"/>
+                                        <Text text="HANA: {session>/sapConfig/hana_host}:{session>/sapConfig/hana_porta} / {session>/sapConfig/hana_schema}"/>
+                                        <Text text="Service Layer: {session>/sapConfig/url} ({session>/sapConfig/company_db})"/>
+                                    </VBox>
+                                </content>
+                            </Panel>
+                        </VBox>
+                    </content>
+                </Page>
+
+                <Page id="pagePedidos" title="Pedidos &amp; Carteira">
+                    <content>
+                        <Table id="tblPedidos" items="{session>/pedidos}" noDataText="Selecione um cliente ou sincronize a carga SAP.">
+                            <columns>
+                                <Column><Text text="Pedido"/></Column>
+                                <Column><Text text="Item"/></Column>
+                                <Column><Text text="Descrição"/></Column>
+                                <Column><Text text="Qtd"/></Column>
+                                <Column><Text text="Entrega"/></Column>
+                            </columns>
+                            <items>
+                                <ColumnListItem>
+                                    <cells>
+                                        <Text text="{session>pedido}"/>
+                                        <Text text="{session>item}"/>
+                                        <Text text="{session>descricao}"/>
+                                        <ObjectNumber number="{session>quantidade}"/>
+                                        <Text text="{session>entrega}"/>
+                                    </cells>
+                                </ColumnListItem>
+                            </items>
+                        </Table>
+                    </content>
+                </Page>
+
+                <Page id="pageInsumos" title="Insumos &amp; Estoque">
+                    <content>
+                        <Table id="tblInsumos" items="{session>/insumos}" noDataText="Nenhum insumo carregado.">
+                            <columns>
+                                <Column><Text text="Código"/></Column>
+                                <Column><Text text="Descrição"/></Column>
+                                <Column><Text text="Estoque"/></Column>
+                                <Column><Text text="Necessidade"/></Column>
+                                <Column><Text text="Saldo"/></Column>
+                            </columns>
+                            <items>
+                                <ColumnListItem>
+                                    <cells>
+                                        <Text text="{session>codigo}"/>
+                                        <Text text="{session>descricao}"/>
+                                        <ObjectNumber number="{session>estoque}"/>
+                                        <ObjectNumber number="{session>necessidade}"/>
+                                        <ObjectNumber number="{session>saldo}"/>
+                                    </cells>
+                                </ColumnListItem>
+                            </items>
+                        </Table>
+                    </content>
+                </Page>
+
+                <Page id="pageClientes" title="Clientes">
+                    <content>
+                        <Table id="tblClientes" items="{session>/clientes}" noDataText="Nenhum cliente cadastrado.">
+                            <columns>
+                                <Column><Text text="ID"/></Column>
+                                <Column><Text text="Nome"/></Column>
+                                <Column><Text text="Código SAP"/></Column>
+                                <Column><Text text="Status"/></Column>
+                            </columns>
+                            <items>
+                                <ColumnListItem>
+                                    <cells>
+                                        <Text text="{session>id}"/>
+                                        <Text text="{session>nome}"/>
+                                        <Text text="{session>codigo_sap}"/>
+                                        <ObjectStatus text="{= ${session>ativo} ? 'Ativo' : 'Inativo'}" state="{= ${session>ativo} ? 'Success' : 'Error'}"/>
+                                    </cells>
+                                </ColumnListItem>
+                            </items>
+                        </Table>
+                    </content>
+                </Page>
+
+                <Page id="pageSap" title="Conexão SAP (HANA &amp; Service Layer)">
+                    <content>
+                        <VBox class="sapUiSmallMargin">
+                            <Panel headerText="Configuração Ativa (.env / Banco)">
+                                <content>
+                                    <VBox class="sapUiSmallMargin">
+                                        <Text text="Modo de Leitura: {session>/sapConfig/modo}"/>
+                                        <Text text="HANA Host: {session>/sapConfig/hana_host}:{session>/sapConfig/hana_porta}"/>
+                                        <Text text="HANA Schema: {session>/sapConfig/hana_schema}"/>
+                                        <Text text="Service Layer URL: {session>/sapConfig/url}"/>
+                                        <Text text="CompanyDB: {session>/sapConfig/company_db}"/>
+                                        <HBox class="sapUiSmallMarginTop">
+                                            <Button text="Testar Conexão SAP" icon="sap-icon://accept" type="Emphasized" press="onTestarSap" class="sapUiTinyMarginEnd"/>
+                                            <Button text="Buscar Carga SAP Agora" icon="sap-icon://synchronize" press="onBuscarSap"/>
+                                        </HBox>
+                                    </VBox>
+                                </content>
+                            </Panel>
+                        </VBox>
+                    </content>
+                </Page>
+            </NavContainer>
+        </tnt:mainContents>
+    </tnt:ToolPage>
+</mvc:View>

@@ -1,0 +1,23 @@
+<mvc:View
+    controllerName="sps.portal.controller.Login"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:l="sap.ui.layout">
+    <Page title="Portal de Vendas &amp; PCP - SPS" showHeader="false" class="sapUiContentPadding">
+        <content>
+            <FlexBox alignItems="Center" justifyContent="Center" height="100%">
+                <Panel width="380px" headerText="Acesso ao Portal (SAP Service Layer)" class="sapUiResponsiveMargin">
+                    <content>
+                        <VBox class="sapUiSmallMargin">
+                            <Label text="Usuário SAP" labelFor="inpLogin"/>
+                            <Input id="inpLogin" placeholder="Ex: Support" submit="onLogin"/>
+                            <Label text="Senha" labelFor="inpSenha" class="sapUiSmallMarginTop"/>
+                            <Input id="inpSenha" type="Password" placeholder="Sua senha SAP" submit="onLogin"/>
+                            <Button text="Entrar" type="Emphasized" width="100%" class="sapUiMediumMarginTop" press="onLogin"/>
+                        </VBox>
+                    </content>
+                </Panel>
+            </FlexBox>
+        </content>
+    </Page>
+</mvc:View>
