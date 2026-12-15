@@ -12,13 +12,12 @@ sap.ui.define([
         init: function () {
             UIComponent.prototype.init.apply(this, arguments);
 
-            var oSessionModel = new JSONModel({
-                usuario: null,
-                clientes: [],
-                clienteSelecionado: null,
-                painel: {},
-                sapConfig: {}
-            });
+            var oInitial = (window.PortalApp && window.PortalApp.criarEstadoInicial)
+                ? window.PortalApp.criarEstadoInicial()
+                : { usuario: null, clientes: [], clientesMenu: [] };
+
+            var oSessionModel = new JSONModel(oInitial);
+            oSessionModel.setSizeLimit(20000);
             this.setModel(oSessionModel, "session");
 
             this.getRouter().initialize();

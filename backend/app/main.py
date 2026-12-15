@@ -574,7 +574,11 @@ def _importar_carga_sap(lido, conteudos, data_base, observacao, u, s, host=None)
         logging.getLogger(__name__).exception("histórico do PV")
         _falha_carga(s, g, "Histórico do pedido de venda e programação mantida", "não foi possível comparar com a carga anterior")
     resumo_cli, kt = [], {}
-    for rotulo, cid in ids.items():
+    from . import sap_conector as _sc
+    total_cli = max(1, len(ids))
+    for idx_cli, (rotulo, cid) in enumerate(ids.items(), 1):
+        if _sc._progresso.get("rodando"):
+            _sc.atualizar_progresso(84 + int(14 * idx_cli / total_cli), f"Calculando MRP: {rotulo} ({idx_cli}/{total_cli})...")
         imp = db.Importacao(cliente_id=cid, usuario_id=u.id, data_base=hoje, arquivo_nome=nome_arq, arquivo=None,
                             n_geral=len(lido["geral"]), n_pdv=len(lido["pdv"]), avisos="\n".join(lido["avisos"]),
                             observacao=(observacao + " | " if observacao else "") + "carga SAP (todos os clientes)")

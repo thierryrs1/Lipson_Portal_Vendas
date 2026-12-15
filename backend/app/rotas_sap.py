@@ -35,6 +35,11 @@ def sap_testar(u=Depends(exige_admin), s=Depends(get_db)):
     return sap_conector.sincronizar(s, "MANUAL", u.id, so_testar=True)
 
 
+@router.get("/api/admin/sap/progresso")
+def sap_progresso(u=Depends(exige_admin)):
+    return sap_conector.progresso()
+
+
 @router.post("/api/admin/sap/sincronizar")
 def sap_sincronizar(d: dict = Body(default={}), u=Depends(exige_admin), s=Depends(get_db)):
     """Busca a carga do SAP agora, fora do horário programado (WEB52: botão em Cadastros e dados, com motivo)."""
@@ -42,6 +47,8 @@ def sap_sincronizar(d: dict = Body(default={}), u=Depends(exige_admin), s=Depend
     if motivo:
         s.add(db.Auditoria(usuario_id=u.id, acao="carga_sap_manual", detalhe=json.dumps(dict(motivo=motivo), ensure_ascii=False)))
         s.commit()
+    if bool((d or {}).get("assincrono")):
+        return sap_conector.iniciar_sincronizacao_bg("MANUAL", u.id)
     return sap_conector.sincronizar(s, "MANUAL", u.id)
 
 
