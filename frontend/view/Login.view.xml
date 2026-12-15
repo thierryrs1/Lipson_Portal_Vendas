@@ -2,21 +2,18 @@
     controllerName="sps.portal.controller.Login"
     xmlns:mvc="sap.ui.core.mvc"
     xmlns="sap.m"
-    xmlns:l="sap.ui.layout">
-    <Page title="Portal de Vendas &amp; PCP - SPS" showHeader="false" class="sapUiContentPadding">
+    xmlns:core="sap.ui.core">
+    <Page showHeader="false" class="spsLoginPage">
         <content>
-            <FlexBox alignItems="Center" justifyContent="Center" height="100%">
-                <Panel width="380px" headerText="Acesso ao Portal (SAP Service Layer)" class="sapUiResponsiveMargin">
-                    <content>
-                        <VBox class="sapUiSmallMargin">
-                            <Label text="Usuário SAP" labelFor="inpLogin"/>
-                            <Input id="inpLogin" placeholder="Ex: Support" submit="onLogin"/>
-                            <Label text="Senha" labelFor="inpSenha" class="sapUiSmallMarginTop"/>
-                            <Input id="inpSenha" type="Password" placeholder="Sua senha SAP" submit="onLogin"/>
-                            <Button text="Entrar" type="Emphasized" width="100%" class="sapUiMediumMarginTop" press="onLogin"/>
-                        </VBox>
-                    </content>
-                </Panel>
+            <FlexBox alignItems="Center" justifyContent="Center" height="100%" class="spsLoginWrap">
+                <VBox class="spsLoginCard" alignItems="Center" width="340px">
+                    <Image src="img/logo_sps.svg" width="160px" class="sapUiSmallMarginBottom"/>
+                    <Text text="Portal de Compras" class="spsLoginTitulo"/>
+                    <Input id="inpLogin" placeholder="Usuário" width="280px" submit="onLogin" class="spsLoginInput"/>
+                    <Input id="inpSenha" type="Password" placeholder="Senha" width="280px" submit="onLogin" class="spsLoginInput"/>
+                    <Text text="Entre com usuário e senha" class="spsLoginDica"/>
+                    <Button text="Login" width="280px" press="onLogin" class="spsLoginBtn"/>
+                </VBox>
             </FlexBox>
         </content>
     </Page>

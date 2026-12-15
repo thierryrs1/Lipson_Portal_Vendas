@@ -54,7 +54,8 @@ CONSULTAS_PADRAO = {
 }
 # WEB50: MP homologada (bloco 23) e MRP do Beas (bloco 27) ficam comentados na v12 até a TI dizer as tabelas — não são lidos
 # até alguém preencher o código na tela Conexão SAP (senão virariam "falha da carga" toda vez)
-NAO_LIGADAS = ("MP_HOMOLOGADA", "MRP_BEAS", "LOTE_MINIMO")   # LOTE_MINIMO: falta a TI confirmar o campo do PA
+NAO_LIGADAS = ("MP_HOMOLOGADA", "MRP_BEAS", "LOTE_MINIMO",
+               "FATURADOS", "APONTAMENTOS", "PARADAS", "OP_OPERACOES", "RECURSOS")
 # abas que, quando não vêm, deixam a COMPRA sem base (a compra fica bloqueada até a carga vir completa)
 AFETAM_COMPRA = ("COMPRAS", "ESTOQUE", "ITENS", "LEAD_TIME", "FORNECEDORES", "RFA", "TAXAS", "CONSUMO", "RECEBIMENTOS", "ITEM_DEPOSITO")
 
@@ -91,6 +92,21 @@ SEGREDOS = ("senha", "hana_senha", "beas_senha", "beas_senha_servico")
 _BEAS_ANTIGO = dict(beas_metodo="PATCH", beas_caminho_op="WorkOrder({op})", beas_corpo_op='{"StartDate": "{inicio}", "DueDate": "{fim}"}')
 _iniciado = False
 _trava = threading.Lock()
+_progresso: dict = dict(rodando=False, percentual=0, etapa="", aba_atual="", abas_lidas=0, total_abas=0,
+                        inicio_ts=None, segundos=0, ok=None, mensagem="")
+
+
+def atualizar_progresso(percentual: int, etapa: str, **extra) -> None:
+    _progresso["percentual"] = max(0, min(100, int(percentual)))
+    _progresso["etapa"] = etapa
+    _progresso.update(extra)
+
+
+def progresso() -> dict:
+    d = dict(_progresso)
+    ini = d.pop("inicio_ts", None)
+    d["segundos"] = int(time.time() - ini) if ini and d.get("rodando") else d.get("segundos", 0)
+    return d
 
 
 class ErroSAP(Exception):
@@ -266,7 +282,7 @@ class ServiceLayer:
         return linhas
 
 
-def _ler_hana(c: dict, abas: list[str]) -> dict:
+def _ler_hana(c: dict, abas: list[str], reportar: bool = True) -> dict:
     try:
         from hdbcli import dbapi                # noqa: PLC0415 — opcional
     except ImportError:
@@ -278,7 +294,12 @@ def _ler_hana(c: dict, abas: list[str]) -> dict:
         if c.get("hana_schema"):
             cur.execute(f'SET SCHEMA "{c["hana_schema"]}"')
         out = {}
-        for aba in abas:
+        colunas = c.setdefault("_colunas", {})
+        for idx, aba in enumerate(abas):
+            if reportar:
+                atualizar_progresso(max(2, int(65 * idx / max(1, len(abas)))),
+                                    f"Lendo HANA: {aba} ({idx + 1}/{len(abas)})...",
+                                    aba_atual=aba, abas_lidas=idx, total_abas=len(abas))
             arq = os.path.join(pasta, f"{aba}.sql")
             if not os.path.isfile(arq):
                 if aba in OBRIGATORIAS:
@@ -293,8 +314,12 @@ def _ler_hana(c: dict, abas: list[str]) -> dict:
                     raise ErroSAP(f"Modo HANA: a consulta {aba} deu erro: {e}") from None
                 c.setdefault("_faltaram", {})[aba] = f"a consulta deu erro no HANA: {str(e)[:200]}"
                 continue
-            cols = [d[0] for d in cur.description]
+            cols = [d[0] for d in (cur.description or [])]
+            colunas[aba] = cols
             out[aba] = [dict(zip(cols, r)) for r in cur.fetchall()]
+        if reportar:
+            atualizar_progresso(65, f"Consultas HANA concluídas ({len(abas)}/{len(abas)}).",
+                                aba_atual="", abas_lidas=len(abas), total_abas=len(abas))
         return out
     finally:
         con.close()
@@ -304,8 +329,9 @@ def buscar(c: dict, so_testar=False) -> dict:
     """{aba: [linhas]} lidas do SAP. so_testar = só faz o login e lê 1 página da 1ª consulta."""
     abas = [a for a in c["consultas"] if c["consultas"][a] and not (a in NAO_LIGADAS and c["consultas"][a] == CONSULTAS_PADRAO.get(a))]
     c["_faltaram"] = {}
+    c["_colunas"] = {}
     if c["modo"] == "HANA":
-        return _ler_hana(c, abas[:1] if so_testar else abas)
+        return _ler_hana(c, abas[:1] if so_testar else abas, reportar=not so_testar)
     if not c.get("url") or not c.get("company_db") or not c.get("usuario"):
         raise ErroSAP("Preencha o endereço do Service Layer, a base (CompanyDB) e o usuário.")
     sl = ServiceLayer(c["url"], c["company_db"], c["usuario"], c.get("senha") or "", c.get("verificar_ssl", True),
@@ -313,7 +339,11 @@ def buscar(c: dict, so_testar=False) -> dict:
     sl.login()
     try:
         out = {}
-        for aba in abas:
+        for idx, aba in enumerate(abas):
+            if not so_testar:
+                atualizar_progresso(max(2, int(65 * idx / max(1, len(abas)))),
+                                    f"Lendo Service Layer: {aba} ({idx + 1}/{len(abas)})...",
+                                    aba_atual=aba, abas_lidas=idx, total_abas=len(abas))
             try:
                 out[aba] = sl.consulta(c["consultas"][aba], view=c.get("leitura_sl") == "VIEWS")
             except ErroSAP as e:
@@ -337,14 +367,21 @@ def _valor(v):
     return v
 
 
-def montar_planilha(dados: dict, ultima_carga: bytes | None) -> bytes:
+def montar_planilha(dados: dict, ultima_carga: bytes | None, colunas: dict | None = None) -> bytes:
     """Planilha no formato da carga SAP: uma aba por consulta + as abas mantidas pela Lipson da última carga."""
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
+    colunas = colunas or {}
     for aba, linhas in dados.items():
-        ws = wb.create_sheet(aba[:31])
         if not linhas:
+            cols_vazias = list(colunas.get(aba) or [])
+            if not cols_vazias and aba not in OBRIGATORIAS:
+                continue
+            ws = wb.create_sheet(aba[:31])
+            if cols_vazias:
+                ws.append(cols_vazias)
             continue
+        ws = wb.create_sheet(aba[:31])
         cols = list(linhas[0].keys())
         for l in linhas[1:]:
             for k in l:
@@ -376,11 +413,14 @@ def _ultima_carga(s):
 def sincronizar(s, origem="MANUAL", usuario_id=None, so_testar=False) -> dict:
     """Busca no SAP, monta a planilha, confere e importa (igual à importação manual). Registra no histórico."""
     if not _trava.acquire(blocking=False):
-        return dict(ok=False, mensagem="Já tem uma busca no SAP rodando. Aguarde terminar.")
+        return dict(ok=False, em_andamento=True, mensagem="Já tem uma busca no SAP rodando. Aguarde terminar.", progresso=progresso())
     reg = db.SincronizacaoSAP(origem="TESTE" if so_testar else origem, usuario_id=usuario_id)
     s.add(reg)
     s.commit()
     try:
+        if not so_testar:
+            _progresso.update(rodando=True, percentual=1, etapa="Conectando ao SAP...", aba_atual="",
+                              abas_lidas=0, total_abas=0, inicio_ts=time.time(), segundos=0, ok=None, mensagem="")
         c = config(s, com_senha=True)
         t0 = time.time()
         dados = buscar(c, so_testar=so_testar)
@@ -392,17 +432,21 @@ def sincronizar(s, origem="MANUAL", usuario_id=None, so_testar=False) -> dict:
         falta = [a for a in OBRIGATORIAS if a not in dados]
         if falta:
             raise ErroSAP(f"Não vieram as abas obrigatórias: {', '.join(falta)}.")
-        conteudo = montar_planilha(dados, _ultima_carga(s))
+        atualizar_progresso(68, "Preparando dados lidos do SAP...")
+        conteudo = montar_planilha(dados, _ultima_carga(s), colunas=c.get("_colunas"))
         from .importacao import ErroImportacao, ler_arquivos
         from .main import _importar_carga_sap
         u = s.get(db.Usuario, usuario_id or c.get("usuario_portal_id")) or \
             s.scalar(select(db.Usuario).where(db.Usuario.perfil == "ADMIN", db.Usuario.ativo.is_(True)).limit(1))
         hoje = dt.date.today()
         nome = f"SAP_{c['modo']}_{dt.datetime.now():%Y-%m-%d_%H%M}.xlsx"
+        atualizar_progresso(76, "Validando estrutura das consultas SAP...")
         try:
             lido = ler_arquivos([(nome, conteudo)], hoje)
         except ErroImportacao as e:
-            raise ErroSAP("A carga do SAP não passou na conferência: " + " | ".join(e.erros if hasattr(e, "erros") else [str(e)])) from None
+            erros_limpos = [x for x in (e.erros if hasattr(e, "erros") else [str(e)]) if "corrija a consulta/planilha" not in x]
+            raise ErroSAP("Validação das consultas SAP falhou: " + " | ".join(erros_limpos or [str(e)])) from None
+        atualizar_progresso(84, "Calculando MRP e atualizando clientes...")
         r = _importar_carga_sap(lido, [(nome, conteudo)], hoje.isoformat(), f"busca automática no SAP ({reg.origem.lower()})", u, s)
         if not isinstance(r, dict):
             raise ErroSAP("A importação recusou a carga (usuário sem perfil de Administrador?).")
@@ -414,17 +458,36 @@ def sincronizar(s, origem="MANUAL", usuario_id=None, so_testar=False) -> dict:
         reg.status = "OK"
         reg.mensagem = (f"Importada: {len(r.get('clientes', []))} cliente(s), {sum(cont.values())} linhas lidas em {time.time() - t0:.0f}s."
                         + (f" ATENÇÃO: não vieram {', '.join(c['_faltaram'])} — veja Validação da Carga SAP." if c.get("_faltaram") else ""))
+        atualizar_progresso(100, "Sincronização SAP concluída!", rodando=False, ok=True, mensagem=reg.mensagem, segundos=int(time.time() - t0))
         return dict(ok=True, mensagem=reg.mensagem, linhas=cont, importacao=r["id"])
     except Exception as e:                     # noqa: BLE001
         s.rollback()
         reg = s.get(db.SincronizacaoSAP, reg.id)
         reg.status, reg.mensagem = "ERRO", str(e)[:2000]
+        if not so_testar:
+            atualizar_progresso(_progresso.get("percentual") or 0, "Erro na sincronização SAP", rodando=False, ok=False, mensagem=reg.mensagem)
         log.warning("busca no SAP falhou: %s", e)
         return dict(ok=False, mensagem=reg.mensagem)
     finally:
+        if not so_testar:
+            _progresso["rodando"] = False
         reg.fim = dt.datetime.now()
         s.commit()
         _trava.release()
+
+
+def iniciar_sincronizacao_bg(origem="MANUAL", usuario_id=None) -> dict:
+    if _trava.locked():
+        return dict(ok=False, em_andamento=True, mensagem="Já tem uma busca no SAP rodando. Aguarde terminar.", progresso=progresso())
+
+    def _worker():
+        with db.SessionLocal() as s_bg:
+            sincronizar(s_bg, origem=origem, usuario_id=usuario_id, so_testar=False)
+
+    _progresso.update(rodando=True, percentual=1, etapa="Iniciando busca no SAP...", aba_atual="",
+                      abas_lidas=0, total_abas=0, inicio_ts=time.time(), segundos=0, ok=None, mensagem="")
+    threading.Thread(target=_worker, name="sap-manual-bg", daemon=True).start()
+    return dict(ok=True, iniciado=True, em_andamento=True, mensagem="Sincronização com o SAP iniciada.", progresso=progresso())
 
 
 def historico(s, n=30) -> list[dict]:
