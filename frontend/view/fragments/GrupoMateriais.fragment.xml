@@ -11,7 +11,7 @@
             <VBox class="sapUiSmallMargin">
                 <IconTabBar expandable="false">
                     <items>
-                        <IconTabFilter text="Faça Hoje ({= (${session>/portalComprasDados/hoje/faca_hoje} || []).length })" icon="sap-icon://alert">
+                        <IconTabFilter text="Faça Hoje" count="{= (${session>/portalComprasDados/hoje/faca_hoje} || []).length }" icon="sap-icon://alert">
                             <VBox>
                                 <Title text="Sugestões Urgentes para Hoje" level="H6" class="sapUiTinyMarginTopBottom"/>
                                 <Table items="{session>/portalComprasDados/hoje/faca_hoje}" noDataText="Nenhuma compra urgente para hoje." class="sapUiSmallMarginBottom">
@@ -54,7 +54,7 @@
                                                 <Text text="{session>item}"/>
                                                 <Text text="{session>descricao}"/>
                                                 <Text text="{session>fornecedor}"/>
-                                                <Text text="{session>data}"/>
+                                                <Text text="{path: 'session>data', formatter: 'window.PortalApp.fmtData'}"/>
                                                 <ObjectNumber number="{session>dias}" state="Error"/>
                                             </cells>
                                         </ColumnListItem>
@@ -63,7 +63,7 @@
                             </VBox>
                         </IconTabFilter>
 
-                        <IconTabFilter text="Sugestões ({= (${session>/portalComprasDados/sugestoes} || []).length })" icon="sap-icon://lightbulb">
+                        <IconTabFilter text="Sugestões" count="{= (${session>/portalComprasDados/sugestoes} || []).length }" icon="sap-icon://lightbulb">
                             <Table items="{session>/portalComprasDados/sugestoes}" noDataText="Nenhuma sugestão de compra na carga atual." growing="true" growingThreshold="60">
                                 <columns>
                                     <Column width="150px"><Text text="Conta"/></Column>
@@ -90,7 +90,7 @@
                             </Table>
                         </IconTabFilter>
 
-                        <IconTabFilter text="Carrinho ({= (${session>/portalComprasDados/carrinho/itens} || []).length })" icon="sap-icon://cart">
+                        <IconTabFilter text="Carrinho" count="{= (${session>/portalComprasDados/carrinho/itens} || []).length }" icon="sap-icon://cart">
                             <VBox>
                                 <Toolbar class="sapUiTinyMarginBottom">
                                     <Text text="Total Estimado: R$ {session>/portalComprasDados/carrinho/total}"/>
@@ -122,7 +122,7 @@
                             </VBox>
                         </IconTabFilter>
 
-                        <IconTabFilter text="Pedidos Gerados ({= (${session>/portalComprasDados/pedidos} || []).length })" icon="sap-icon://Order-status">
+                        <IconTabFilter text="Pedidos Gerados" count="{= (${session>/portalComprasDados/pedidos} || []).length }" icon="sap-icon://document-text">
                             <Table items="{session>/portalComprasDados/pedidos}" noDataText="Nenhum pedido gerado pelo portal ainda.">
                                 <columns>
                                     <Column width="70px"><Text text="ID"/></Column>
@@ -197,7 +197,7 @@
                         <ColumnListItem>
                             <cells>
                                 <ObjectStatus text="{session>tipo}" state="{= ${session>tipo} === 'COMPRAR' ? 'Error' : 'Warning' }"/>
-                                <Text text="{session>data}"/>
+                                <Text text="{path: 'session>data', formatter: 'window.PortalApp.fmtData'}"/>
                                 <ObjectIdentifier title="{session>codigo}"/>
                                 <Text text="{= (${session>descricao} || '') + ' — ' + (${session>texto} || '') }"/>
                                 <ObjectNumber number="{session>quantidade}" unit="{session>um}"/>
@@ -240,9 +240,9 @@
                                             <ObjectIdentifier title="{session>codigo}"/>
                                             <Text text="{session>descricao}"/>
                                             <Text text="{session>dono}"/>
-                                            <ObjectNumber number="{session>estoque}" unit="{session>um}"/>
-                                            <ObjectNumber number="{session>comprometido}" unit="{session>um}"/>
-                                            <ObjectNumber number="{session>livre}" unit="{session>um}" state="{= (${session>livre} || 0) &lt; 0 ? 'Error' : 'Success' }"/>
+                                            <ObjectNumber number="{path: 'session>estoque', formatter: 'window.PortalApp.fmtNum'}" unit="{session>um}"/>
+                                            <ObjectNumber number="{path: 'session>comprometido', formatter: 'window.PortalApp.fmtNum'}" unit="{session>um}"/>
+                                            <ObjectNumber number="{path: 'session>livre', formatter: 'window.PortalApp.fmtNum'}" unit="{session>um}" state="{= (${session>livre} || 0) &lt; 0 ? 'Error' : 'Success' }"/>
                                         </cells>
                                     </ColumnListItem>
                                 </items>
@@ -388,7 +388,7 @@
                                             <Text text="{session>dono}"/>
                                             <Text text="{session>fornecedor}"/>
                                             <ObjectNumber number="{session>quantidade}" unit="{session>um}"/>
-                                            <Text text="{session>data}"/>
+                                            <Text text="{path: 'session>data', formatter: 'window.PortalApp.fmtData'}"/>
                                         </cells>
                                     </ColumnListItem>
                                 </items>
@@ -459,7 +459,7 @@
                                             <cells>
                                                 <Text text="{session>codigo}"/>
                                                 <Text text="{session>numero}"/>
-                                                <Text text="{session>data}"/>
+                                                <Text text="{path: 'session>data', formatter: 'window.PortalApp.fmtData'}"/>
                                                 <Text text="{session>quantidade}"/>
                                                 <Text text="{session>observacao}"/>
                                                 <Button icon="sap-icon://delete" type="Reject" press="onExcluirAjustePC"/>
@@ -507,7 +507,7 @@
                                 <Text text="{session>cliente}"/>
                                 <Text text="{session>pedido}"/>
                                 <ObjectIdentifier title="{session>pa}"/>
-                                <Text text="{session>data}"/>
+                                <Text text="{path: 'session>data', formatter: 'window.PortalApp.fmtData'}"/>
                                 <ObjectNumber number="{session>quantidade}"/>
                                 <ObjectNumber number="{session>saldo_apos}" state="{= (${session>saldo_apos} || 0) &lt; 0 ? 'Error' : 'Success' }"/>
                                 <Text text="{session>por_que_posicao}"/>

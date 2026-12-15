@@ -22,7 +22,15 @@
                 </Select>
                 <Text text="{session>/resumoCarteiraTexto}" visible="{session>/menu/mostrarSeletorCliente}" class="sapUiSmallMarginBegin"/>
                 <ToolbarSpacer/>
-                <Button text="{= ${session>/sapProgresso/rodando} ? 'Sincronizando SAP (' + ${session>/sapProgresso/percentual} + '%)' : 'Sincronizar SAP' }"
+                <ProgressIndicator
+                    visible="{= !!${session>/sapProgresso/rodando} }"
+                    percentValue="{= Number(${session>/sapProgresso/percentual} || 0) }"
+                    displayValue="{session>/sapProgresso/percentual}% — {session>/sapProgresso/etapa}"
+                    showValue="true"
+                    state="Information"
+                    width="280px"
+                    class="sapUiSmallMarginEnd"/>
+                <Button text="{= ${session>/sapProgresso/rodando} ? 'Sincronizando (' + ${session>/sapProgresso/percentual} + '%)' : 'Sincronizar SAP' }"
                         icon="sap-icon://synchronize"
                         type="{= ${session>/sapProgresso/rodando} ? 'Attention' : 'Emphasized' }"
                         visible="{session>/menu/conexaoSap}"
