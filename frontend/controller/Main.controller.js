@@ -59,7 +59,8 @@ sap.ui.define([
                     }).catch(function () {});
                 }
                 var m = oModel.getProperty("/menu") || {};
-                var sInicial = m.portalCompras ? "portal-compras" : "estoque-disponivel";
+                var sSalva = localStorage.getItem("sps_aba_atual");
+                var sInicial = (sSalva && MAPA_PAGINAS[sSalva]) ? sSalva : (m.portalCompras ? "portal-compras" : "estoque-disponivel");
                 that._navegarParaAba(sInicial);
             }).catch(function () {
                 that.getOwnerComponent().getRouter().navTo("login", {}, true);
@@ -76,7 +77,7 @@ sap.ui.define([
             oModel.setProperty("/clientesMenu", menuClis);
 
             if (menuClis.length > 0) {
-                var atual = oModel.getProperty("/clienteSelecionado");
+                var atual = oModel.getProperty("/clienteSelecionado") || localStorage.getItem("sps_cliente_id");
                 var existe = menuClis.some(function (c) { return String(c.id) === String(atual); });
                 var sel = existe ? atual : String(menuClis[0].id);
                 oModel.setProperty("/clienteSelecionado", String(sel));
@@ -114,6 +115,7 @@ sap.ui.define([
             var oItem = oEvent.getParameter("selectedItem");
             if (!oItem) { return; }
             var sKey = oItem.getKey();
+            localStorage.setItem("sps_cliente_id", sKey);
             this._model().setProperty("/clienteSelecionado", sKey);
             this._carregarCarteiraAtual(Number(sKey));
         },
@@ -139,6 +141,7 @@ sap.ui.define([
             if (!sPageId) { return; }
             var oPage = this.byId(sPageId);
             if (oPage) {
+                localStorage.setItem("sps_aba_atual", sKey);
                 this._model().setProperty("/abaAtual", sKey);
                 this.byId("navContainer").to(oPage);
                 this._carregarDadosDaAba(sKey);

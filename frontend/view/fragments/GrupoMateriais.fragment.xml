@@ -9,7 +9,7 @@
         </headerContent>
         <content>
             <VBox class="sapUiSmallMargin">
-                <IconTabBar expandable="false">
+                <IconTabBar expandable="false" headerMode="Inline">
                     <items>
                         <IconTabFilter text="Faça Hoje" count="{= (${session>/portalComprasDados/hoje/faca_hoje} || []).length }" icon="sap-icon://alert">
                             <VBox>
@@ -222,9 +222,9 @@
         </headerContent>
         <content>
             <VBox class="sapUiSmallMargin">
-                <IconTabBar expandable="false">
+                <IconTabBar expandable="false" headerMode="Inline">
                     <items>
-                        <IconTabFilter text="Livre na Data ({= (${session>/estoqueDispDados/itens} || []).length })" icon="sap-icon://inventory">
+                        <IconTabFilter text="Livre na Data" count="{= (${session>/estoqueDispDados/itens} || []).length }" icon="sap-icon://inventory">
                             <Table items="{session>/estoqueDispDados/itens}" noDataText="Sem itens de estoque." growing="true" growingThreshold="60">
                                 <columns>
                                     <Column width="155px"><Text text="Código"/></Column>
@@ -249,7 +249,7 @@
                             </Table>
                         </IconTabFilter>
 
-                        <IconTabFilter text="Estoque por Lotes ({= (${session>/estoqueDispDados/lotes} || []).length })" icon="sap-icon://batch-payments">
+                        <IconTabFilter text="Estoque por Lotes" count="{= (${session>/estoqueDispDados/lotes} || []).length }" icon="sap-icon://batch-payments">
                             <Table items="{session>/estoqueDispDados/lotes}" noDataText="Sem lotes carregados." growing="true" growingThreshold="60">
                                 <columns>
                                     <Column width="150px"><Text text="Conta / Item"/></Column>
@@ -339,9 +339,9 @@
         </headerContent>
         <content>
             <VBox class="sapUiSmallMargin">
-                <IconTabBar expandable="false">
+                <IconTabBar expandable="false" headerMode="Inline">
                     <items>
-                        <IconTabFilter text="PCs da Carteira ({= (${session>/pedidosCarteira} || []).length })" icon="sap-icon://shipping-status">
+                        <IconTabFilter text="PCs da Carteira" count="{= (${session>/pedidosCarteira} || []).length }" icon="sap-icon://shipping-status">
                             <Table items="{session>/pedidosCarteira}" noDataText="Nenhum pedido de compra nesta carteira." growing="true" growingThreshold="60">
                                 <columns>
                                     <Column width="110px"><Text text="Nº PC"/></Column>
@@ -368,7 +368,7 @@
                             </Table>
                         </IconTabFilter>
 
-                        <IconTabFilter text="Todos os PCs SAP ({= (${session>/pedidosCompraDados/todosSap} || []).length })" icon="sap-icon://database">
+                        <IconTabFilter text="Todos os PCs SAP" count="{= (${session>/pedidosCompraDados/todosSap} || []).length }" icon="sap-icon://database">
                             <Table items="{session>/pedidosCompraDados/todosSap}" noDataText="Sem PCs globais carregados." growing="true" growingThreshold="60">
                                 <columns>
                                     <Column width="110px"><Text text="Nº PC"/></Column>
@@ -395,7 +395,7 @@
                             </Table>
                         </IconTabFilter>
 
-                        <IconTabFilter text="PCs com Excesso ({= (${session>/pedidosCompraDados/excesso} || []).length })" icon="sap-icon://warning2">
+                        <IconTabFilter text="PCs com Excesso" count="{= (${session>/pedidosCompraDados/excesso} || []).length }" icon="sap-icon://warning2">
                             <Table items="{session>/pedidosCompraDados/excesso}" noDataText="Nenhum PC em excesso detectado.">
                                 <columns>
                                     <Column width="110px"><Text text="Nº PC"/></Column>
@@ -420,7 +420,7 @@
                             </Table>
                         </IconTabFilter>
 
-                        <IconTabFilter text="Ajustes de PC ({= (${session>/pedidosCompraDados/ajustes} || []).length })" icon="sap-icon://wrench">
+                        <IconTabFilter text="Ajustes de PC" count="{= (${session>/pedidosCompraDados/ajustes} || []).length }" icon="sap-icon://wrench">
                             <VBox>
                                 <HBox wrap="Wrap" alignItems="End" class="sapUiSmallMarginBottom">
                                     <VBox class="sapUiSmallMarginEnd">
@@ -569,9 +569,9 @@
         </headerContent>
         <content>
             <VBox class="sapUiSmallMargin">
-                <IconTabBar expandable="false">
+                <IconTabBar expandable="false" headerMode="Inline">
                     <items>
-                        <IconTabFilter text="Estoque Lipson ({= (${session>/insumosLipsonDados/lipson} || []).length })" icon="sap-icon://factory">
+                        <IconTabFilter text="Estoque Lipson" count="{= (${session>/insumosLipsonDados/lipson} || []).length }" icon="sap-icon://factory">
                             <Table items="{session>/insumosLipsonDados/lipson}" noDataText="Sem insumos Lipson carregados." growing="true" growingThreshold="60">
                                 <columns>
                                     <Column width="150px"><Text text="Código"/></Column>
@@ -596,7 +596,7 @@
                             </Table>
                         </IconTabFilter>
 
-                        <IconTabFilter text="Sobras ({= (${session>/insumosLipsonDados/sobras} || []).length })" icon="sap-icon://collections-management">
+                        <IconTabFilter text="Sobras" count="{= (${session>/insumosLipsonDados/sobras} || []).length }" icon="sap-icon://collections-management">
                             <Table items="{session>/insumosLipsonDados/sobras}" noDataText="Sem sobras detectadas.">
                                 <columns>
                                     <Column width="150px"><Text text="Item"/></Column>
@@ -619,7 +619,7 @@
                             </Table>
                         </IconTabFilter>
 
-                        <IconTabFilter text="Desempenho Fornecedores ({= (${session>/insumosLipsonDados/desempenho} || []).length })" icon="sap-icon://supplier">
+                        <IconTabFilter text="Desempenho Fornecedores" count="{= (${session>/insumosLipsonDados/desempenho} || []).length }" icon="sap-icon://supplier">
                             <Table items="{session>/insumosLipsonDados/desempenho}" noDataText="Sem histórico de recebimentos de fornecedores.">
                                 <columns>
                                     <Column><Text text="Fornecedor"/></Column>
