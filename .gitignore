@@ -2,7 +2,11 @@
 __pycache__/
 *.py[cod]
 *.db
+*.db-wal
+*.db-shm
 *.sqlite3
+backend/dados/
+servico_node/*.log
 .venv/
 venv/
 .pytest_cache/
