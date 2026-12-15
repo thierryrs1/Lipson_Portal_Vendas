@@ -34,6 +34,72 @@ sap.ui.define([
             window.addEventListener("sps-sessao-expirada", this._fnSessaoExpirada);
         },
 
+        onAfterRendering: function () {
+            this._habilitarOrdenacaoEFiltroTabelas();
+        },
+
+        _habilitarOrdenacaoEFiltroTabelas: function () {
+            var aTabelas = this.getView().findAggregatedObjects(true, function (oCtrl) {
+                return oCtrl.isA && oCtrl.isA("sap.m.Table");
+            });
+            aTabelas.forEach(function (oTable) {
+                if (oTable.data("spsSortInit")) { return; }
+                oTable.data("spsSortInit", true);
+
+                // Filtro rápido automático no headerToolbar
+                if (!oTable.getHeaderToolbar()) {
+                    var oSearch = new sap.m.SearchField({
+                        width: "280px",
+                        placeholder: "Filtrar nesta tabela...",
+                        liveChange: function (oEvt) {
+                            var sQ = String(oEvt.getParameter("newValue") || "").trim().toLowerCase();
+                            var oBind = oTable.getBinding("items");
+                            if (!oBind) { return; }
+                            if (!sQ) { oBind.filter([]); return; }
+                            oBind.filter([new sap.ui.model.Filter({
+                                path: "",
+                                test: function (oObj) {
+                                    return JSON.stringify(oObj || {}).toLowerCase().indexOf(sQ) >= 0;
+                                }
+                            })]);
+                        }
+                    });
+                    oTable.setHeaderToolbar(new sap.m.OverflowToolbar({
+                        content: [new sap.m.ToolbarSpacer(), oSearch]
+                    }));
+                }
+
+                // Ordenação por duplo clique no cabeçalho de cada coluna
+                var aCols = oTable.getColumns();
+                var oTpl = oTable.getBindingInfo("items") && oTable.getBindingInfo("items").template;
+                var aCells = (oTpl && oTpl.getCells) ? oTpl.getCells() : [];
+                aCols.forEach(function (oCol, idx) {
+                    var oHdr = oCol.getHeader();
+                    var oCell = aCells[idx];
+                    if (!oHdr || !oCell) { return; }
+                    var sPath = null;
+                    ["text", "title", "number"].some(function (prop) {
+                        var bi = oCell.getBindingInfo(prop);
+                        if (bi && bi.parts && bi.parts[0] && bi.parts[0].path) {
+                            sPath = bi.parts[0].path;
+                            return true;
+                        }
+                        return false;
+                    });
+                    if (!sPath) { return; }
+                    oHdr.addStyleClass("sapMPointer");
+                    oHdr.setTooltip("Duplo clique para ordenar");
+                    oHdr.attachBrowserEvent("dblclick", function () {
+                        var oBind = oTable.getBinding("items");
+                        if (!oBind) { return; }
+                        var bDesc = !oCol.data("spsDesc");
+                        oCol.data("spsDesc", bDesc);
+                        oBind.sort(new sap.ui.model.Sorter(sPath, bDesc));
+                    });
+                });
+            });
+        },
+
         _model: function () {
             return this.getOwnerComponent().getModel("session");
         },

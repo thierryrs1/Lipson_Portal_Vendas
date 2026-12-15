@@ -30,7 +30,7 @@
                                                 <Text text="{session>descricao}"/>
                                                 <Text text="{session>dono}"/>
                                                 <ObjectNumber number="{session>sugerido}" unit="{session>um}" state="Error"/>
-                                                <Text text="{session>fornecedor}"/>
+                                                <Text text="{path: 'session>fornecedor', formatter: 'window.PortalApp.fmtFornecedor'}"/>
                                                 <Button text="Por no Carrinho" icon="sap-icon://cart-4" press="onAdicionarSugestaoCarrinho"/>
                                             </cells>
                                         </ColumnListItem>
@@ -53,7 +53,7 @@
                                                 <ObjectIdentifier title="{session>pc}"/>
                                                 <Text text="{session>item}"/>
                                                 <Text text="{session>descricao}"/>
-                                                <Text text="{session>fornecedor}"/>
+                                                <Text text="{path: 'session>fornecedor', formatter: 'window.PortalApp.fmtFornecedor'}"/>
                                                 <Text text="{path: 'session>data', formatter: 'window.PortalApp.fmtData'}"/>
                                                 <ObjectNumber number="{session>dias}" state="Error"/>
                                             </cells>
@@ -111,7 +111,7 @@
                                             <cells>
                                                 <ObjectIdentifier title="{session>codigo}"/>
                                                 <Text text="{session>descricao}"/>
-                                                <Text text="{session>fornecedor}"/>
+                                                <Text text="{path: 'session>fornecedor', formatter: 'window.PortalApp.fmtFornecedor'}"/>
                                                 <ObjectNumber number="{session>quantidade}" unit="{session>um}"/>
                                                 <ObjectNumber number="{session>preco}" unit="BRL"/>
                                                 <Button icon="sap-icon://delete" type="Reject" press="onRemoverItemCarrinho"/>
