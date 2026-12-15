@@ -287,42 +287,57 @@ def _ler_hana(c: dict, abas: list[str], reportar: bool = True) -> dict:
         from hdbcli import dbapi                # noqa: PLC0415 — opcional
     except ImportError:
         raise ErroSAP("Modo HANA: falta instalar o pacote hdbcli no servidor do portal (pip install hdbcli).") from None
+    from concurrent.futures import ThreadPoolExecutor, as_completed
     pasta = os.path.join(os.path.dirname(__file__), "..", "..", "sap", "consultas")
-    con = dbapi.connect(address=c["hana_host"], port=int(c["hana_porta"]), user=c["hana_usuario"], password=c["hana_senha"])
-    try:
-        cur = con.cursor()
-        if c.get("hana_schema"):
-            cur.execute(f'SET SCHEMA "{c["hana_schema"]}"')
-        out = {}
-        colunas = c.setdefault("_colunas", {})
-        for idx, aba in enumerate(abas):
-            if reportar:
-                atualizar_progresso(max(2, int(65 * idx / max(1, len(abas)))),
-                                    f"Lendo HANA: {aba} ({idx + 1}/{len(abas)})...",
-                                    aba_atual=aba, abas_lidas=idx, total_abas=len(abas))
-            arq = os.path.join(pasta, f"{aba}.sql")
-            if not os.path.isfile(arq):
-                if aba in OBRIGATORIAS:
-                    raise ErroSAP(f"Modo HANA: falta o arquivo sap/consultas/{aba}.sql.")
+    out = {}
+    colunas = c.setdefault("_colunas", {})
+    lock_res = threading.Lock()
+    concluidas = [0]
+
+    def _exec_aba(aba: str):
+        arq = os.path.join(pasta, f"{aba}.sql")
+        if not os.path.isfile(arq):
+            if aba in OBRIGATORIAS:
+                raise ErroSAP(f"Modo HANA: falta o arquivo sap/consultas/{aba}.sql.")
+            with lock_res:
                 c.setdefault("_faltaram", {})[aba] = f"falta o arquivo sap/consultas/{aba}.sql"
-                continue
-            sql = open(arq, encoding="utf-8").read().strip().rstrip(";")
+            return
+        sql = open(arq, encoding="utf-8").read().strip().rstrip(";")
+        con = dbapi.connect(address=c["hana_host"], port=int(c["hana_porta"]), user=c["hana_usuario"], password=c["hana_senha"])
+        try:
+            cur = con.cursor()
+            if c.get("hana_schema"):
+                cur.execute(f'SET SCHEMA "{c["hana_schema"]}"')
             try:
                 cur.execute(sql)
-            except Exception as e:             # noqa: BLE001 — aba opcional com erro: registra (vira aviso) e segue
+            except Exception as e:             # noqa: BLE001
                 if aba in OBRIGATORIAS:
                     raise ErroSAP(f"Modo HANA: a consulta {aba} deu erro: {e}") from None
-                c.setdefault("_faltaram", {})[aba] = f"a consulta deu erro no HANA: {str(e)[:200]}"
-                continue
+                with lock_res:
+                    c.setdefault("_faltaram", {})[aba] = f"a consulta deu erro no HANA: {str(e)[:200]}"
+                return
             cols = [d[0] for d in (cur.description or [])]
-            colunas[aba] = cols
-            out[aba] = [dict(zip(cols, r)) for r in cur.fetchall()]
-        if reportar:
-            atualizar_progresso(65, f"Consultas HANA concluídas ({len(abas)}/{len(abas)}).",
-                                aba_atual="", abas_lidas=len(abas), total_abas=len(abas))
-        return out
-    finally:
-        con.close()
+            linhas = [dict(zip(cols, r)) for r in cur.fetchall()]
+            with lock_res:
+                colunas[aba] = cols
+                out[aba] = linhas
+        finally:
+            con.close()
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futs = {pool.submit(_exec_aba, aba): aba for aba in abas}
+        for fut in as_completed(futs):
+            aba = futs[fut]
+            fut.result()
+            concluidas[0] += 1
+            if reportar:
+                atualizar_progresso(max(2, int(65 * concluidas[0] / max(1, len(abas)))),
+                                    f"Lendo HANA: {aba} ({concluidas[0]}/{len(abas)})...",
+                                    aba_atual=aba, abas_lidas=concluidas[0], total_abas=len(abas))
+    if reportar:
+        atualizar_progresso(65, f"Consultas HANA concluídas ({len(abas)}/{len(abas)}).",
+                            aba_atual="", abas_lidas=len(abas), total_abas=len(abas))
+    return out
 
 
 def buscar(c: dict, so_testar=False) -> dict:

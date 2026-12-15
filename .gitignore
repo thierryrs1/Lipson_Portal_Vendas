@@ -6,3 +6,5 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+servico_node/node_modules/
+servico_node/daemon/

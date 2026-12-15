@@ -233,10 +233,19 @@ sap.ui.define([
         onCarregarPortalCompras: function () {
             var oModel = this._model();
             window.PortalApp.portalComprasHoje().then(function (r) { oModel.setProperty("/portalComprasDados/hoje", r || {}); }).catch(function () {});
-            window.PortalApp.portalComprasSugestoes().then(function (r) { oModel.setProperty("/portalComprasDados/sugestoes", (r && r.sugestoes) || []); }).catch(function () {});
             window.PortalApp.portalComprasCarrinho().then(function (r) { oModel.setProperty("/portalComprasDados/carrinho", r || { itens: [], total: 0 }); }).catch(function () {});
-            window.PortalApp.portalComprasPedidos().then(function (r) { oModel.setProperty("/portalComprasDados/pedidos", (r && r.pedidos) || r || []); }).catch(function () {});
-            window.PortalApp.portalComprasRfaValidacao().then(function (r) { oModel.setProperty("/portalComprasDados/rfa", r || { donos: [] }); }).catch(function () {});
+        },
+
+        onSelecionarSubAbaPortalCompras: function (oEvent) {
+            var sKey = oEvent.getParameter("key");
+            var oModel = this._model();
+            if (sKey === "sugestoes" && !(oModel.getProperty("/portalComprasDados/sugestoes") || []).length) {
+                window.PortalApp.portalComprasSugestoes().then(function (r) { oModel.setProperty("/portalComprasDados/sugestoes", (r && r.sugestoes) || []); }).catch(function () {});
+            } else if (sKey === "pedidos" && !(oModel.getProperty("/portalComprasDados/pedidos") || []).length) {
+                window.PortalApp.portalComprasPedidos().then(function (r) { oModel.setProperty("/portalComprasDados/pedidos", (r && r.pedidos) || r || []); }).catch(function () {});
+            } else if (sKey === "rfa" && !(oModel.getProperty("/portalComprasDados/rfa/donos") || []).length) {
+                window.PortalApp.portalComprasRfaValidacao().then(function (r) { oModel.setProperty("/portalComprasDados/rfa", r || { donos: [] }); }).catch(function () {});
+            }
         },
 
         onAdicionarSugestaoCarrinho: function (oEvent) {

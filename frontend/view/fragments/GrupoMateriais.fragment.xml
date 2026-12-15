@@ -9,9 +9,9 @@
         </headerContent>
         <content>
             <VBox class="sapUiSmallMargin">
-                <IconTabBar expandable="false" headerMode="Inline">
+                <IconTabBar expandable="false" headerMode="Inline" select="onSelecionarSubAbaPortalCompras">
                     <items>
-                        <IconTabFilter text="Faça Hoje" count="{= (${session>/portalComprasDados/hoje/faca_hoje} || []).length }" icon="sap-icon://alert">
+                        <IconTabFilter key="hoje" text="Faça Hoje" count="{= (${session>/portalComprasDados/hoje/faca_hoje} || []).length }" icon="sap-icon://alert">
                             <VBox>
                                 <Title text="Sugestões Urgentes para Hoje" level="H6" class="sapUiTinyMarginTopBottom"/>
                                 <Table items="{session>/portalComprasDados/hoje/faca_hoje}" noDataText="Nenhuma compra urgente para hoje." class="sapUiSmallMarginBottom">
@@ -63,7 +63,7 @@
                             </VBox>
                         </IconTabFilter>
 
-                        <IconTabFilter text="Sugestões" count="{= (${session>/portalComprasDados/sugestoes} || []).length }" icon="sap-icon://lightbulb">
+                        <IconTabFilter key="sugestoes" text="Sugestões" count="{= (${session>/portalComprasDados/sugestoes} || []).length }" icon="sap-icon://lightbulb">
                             <Table items="{session>/portalComprasDados/sugestoes}" noDataText="Nenhuma sugestão de compra na carga atual." growing="true" growingThreshold="60">
                                 <columns>
                                     <Column width="150px"><Text text="Conta"/></Column>
@@ -90,7 +90,7 @@
                             </Table>
                         </IconTabFilter>
 
-                        <IconTabFilter text="Carrinho" count="{= (${session>/portalComprasDados/carrinho/itens} || []).length }" icon="sap-icon://cart">
+                        <IconTabFilter key="carrinho" text="Carrinho" count="{= (${session>/portalComprasDados/carrinho/itens} || []).length }" icon="sap-icon://cart">
                             <VBox>
                                 <Toolbar class="sapUiTinyMarginBottom">
                                     <Text text="Total Estimado: R$ {session>/portalComprasDados/carrinho/total}"/>
@@ -122,7 +122,7 @@
                             </VBox>
                         </IconTabFilter>
 
-                        <IconTabFilter text="Pedidos Gerados" count="{= (${session>/portalComprasDados/pedidos} || []).length }" icon="sap-icon://document-text">
+                        <IconTabFilter key="pedidos" text="Pedidos Gerados" count="{= (${session>/portalComprasDados/pedidos} || []).length }" icon="sap-icon://document-text">
                             <Table items="{session>/portalComprasDados/pedidos}" noDataText="Nenhum pedido gerado pelo portal ainda.">
                                 <columns>
                                     <Column width="70px"><Text text="ID"/></Column>
@@ -152,7 +152,7 @@
                             </Table>
                         </IconTabFilter>
 
-                        <IconTabFilter text="Validação RFA" icon="sap-icon://shield">
+                        <IconTabFilter key="rfa" text="Validação RFA" icon="sap-icon://shield">
                             <Table items="{session>/portalComprasDados/rfa/donos}" noDataText="Sem registros RFA carregados.">
                                 <columns>
                                     <Column width="180px"><Text text="Dono / Cliente"/></Column>
@@ -222,7 +222,7 @@
         </headerContent>
         <content>
             <VBox class="sapUiSmallMargin">
-                <IconTabBar expandable="false" headerMode="Inline">
+                <IconTabBar expandable="false" headerMode="Inline" select="onSelecionarSubAbaPortalCompras">
                     <items>
                         <IconTabFilter text="Livre na Data" count="{= (${session>/estoqueDispDados/itens} || []).length }" icon="sap-icon://inventory">
                             <Table items="{session>/estoqueDispDados/itens}" noDataText="Sem itens de estoque." growing="true" growingThreshold="60">
@@ -339,7 +339,7 @@
         </headerContent>
         <content>
             <VBox class="sapUiSmallMargin">
-                <IconTabBar expandable="false" headerMode="Inline">
+                <IconTabBar expandable="false" headerMode="Inline" select="onSelecionarSubAbaPortalCompras">
                     <items>
                         <IconTabFilter text="PCs da Carteira" count="{= (${session>/pedidosCarteira} || []).length }" icon="sap-icon://shipping-status">
                             <Table items="{session>/pedidosCarteira}" noDataText="Nenhum pedido de compra nesta carteira." growing="true" growingThreshold="60">
@@ -569,7 +569,7 @@
         </headerContent>
         <content>
             <VBox class="sapUiSmallMargin">
-                <IconTabBar expandable="false" headerMode="Inline">
+                <IconTabBar expandable="false" headerMode="Inline" select="onSelecionarSubAbaPortalCompras">
                     <items>
                         <IconTabFilter text="Estoque Lipson" count="{= (${session>/insumosLipsonDados/lipson} || []).length }" icon="sap-icon://factory">
                             <Table items="{session>/insumosLipsonDados/lipson}" noDataText="Sem insumos Lipson carregados." growing="true" growingThreshold="60">

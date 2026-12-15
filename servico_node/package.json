@@ -1,0 +1,9 @@
+{
+  "name": "portal-sps-ui5-service",
+  "version": "1.0.0",
+  "description": "Gerenciador de Serviço Windows para o Portal de Compras SPS UI5",
+  "main": "runner.js",
+  "dependencies": {
+    "node-windows": "^1.0.0-beta.8"
+  }
+}
