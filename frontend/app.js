@@ -74,6 +74,12 @@ window.PortalApp = (function () {
         return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     }
 
+    function fmtFornecedor(v) {
+        if (!v) { return "—"; }
+        if (typeof v === "string") { return v; }
+        return v.nome || v.codigo || v.cod || "—";
+    }
+
     function rotMes(m) {
         if (!m || m === "sem data") { return "sem data"; }
         var idx = Number(String(m).slice(5, 7)) - 1;
@@ -453,6 +459,7 @@ window.PortalApp = (function () {
         fmtData: fmtData,
         fmtNum: fmtNum,
         fmtReais: fmtReais,
+        fmtFornecedor: fmtFornecedor,
         rotMes: rotMes,
         estadoSituacao: estadoSituacao,
         rotuloPerfil: function (p) { return PERFIS_ROTULO[p] || p || ""; },

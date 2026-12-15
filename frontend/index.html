@@ -1,42 +1,99 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Análise de Carteira - Portal de Vendas &amp; PCP (SPS UI5)</title>
+    <title>Análise de Carteira - Lipson</title>
     <style>
-        html, body, #content { height: 100%; margin: 0; padding: 0; }
-        .spsKpiTile { min-width: 175px; margin-right: 0.75rem; margin-bottom: 0.75rem; }
-        .spsMono { font-family: Consolas, "Courier New", monospace; }
-        .spsLoginPage .sapMPageEnableScrolling, .spsLoginPage section { background: #fafafa !important; }
-        .spsLoginWrap { min-height: 100vh; }
-        .spsLoginCard { background: #fff; border: 1px solid #d5d5d5; border-radius: 3px; box-shadow: 0 1px 4px rgba(0,0,0,.15); padding: 44px 28px 40px; min-height: 410px; justify-content: center; }
-        .spsLoginTitulo { font-weight: bold; font-size: 0.9rem; color: #555 !important; margin: 10px 0 22px; }
-        .spsLoginInput { margin-bottom: 12px; }
-        .spsLoginInput .sapMInputBaseInner { font-style: italic; font-size: 0.85rem; }
-        .spsLoginDica { font-size: 0.78rem; color: #333 !important; margin: 4px 0 22px; }
-        .spsLoginBtn .sapMBtnInner { background: #cd5353 !important; border-color: #cd5353 !important; color: #fff !important; border-radius: 2px; height: 2.3rem !important; }
-        .spsLoginBtn .sapMBtnInner:hover { background: #b84444 !important; }
-        .spsLoginBtn .sapMBtnContent { color: #fff !important; font-size: 0.75rem; }
+        html,
+        body,
+        #content {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+        }
+
+        .spsKpiTile {
+            min-width: 175px;
+            margin-right: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .spsMono {
+            font-family: Consolas, "Courier New", monospace;
+        }
+
+        .spsLoginPage .sapMPageEnableScrolling,
+        .spsLoginPage section {
+            background: #fafafa !important;
+        }
+
+        .spsLoginWrap {
+            min-height: 100vh;
+        }
+
+        .spsLoginCard {
+            background: #fff;
+            border: 1px solid #d5d5d5;
+            border-radius: 3px;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, .15);
+            padding: 44px 28px 40px;
+            min-height: 410px;
+            justify-content: center;
+        }
+
+        .spsLoginTitulo {
+            font-weight: bold;
+            font-size: 0.9rem;
+            color: #555 !important;
+            margin: 10px 0 22px;
+        }
+
+        .spsLoginInput {
+            margin-bottom: 12px;
+        }
+
+        .spsLoginInput .sapMInputBaseInner {
+            font-style: italic;
+            font-size: 0.85rem;
+        }
+
+        .spsLoginDica {
+            font-size: 0.78rem;
+            color: #333 !important;
+            margin: 4px 0 22px;
+        }
+
+        .spsLoginBtn .sapMBtnInner {
+            background: #cd5353 !important;
+            border-color: #cd5353 !important;
+            color: #fff !important;
+            border-radius: 2px;
+            height: 2.3rem !important;
+        }
+
+        .spsLoginBtn .sapMBtnInner:hover {
+            background: #b84444 !important;
+        }
+
+        .spsLoginBtn .sapMBtnContent {
+            color: #fff !important;
+            font-size: 0.75rem;
+        }
     </style>
-    <script
-        id="sap-ui-bootstrap"
-        src="https://ui5.sap.com/resources/sap-ui-core.js"
-        data-sap-ui-theme="sap_horizon"
-        data-sap-ui-libs="sap.m,sap.tnt,sap.ui.layout,sap.f,sap.ui.core"
-        data-sap-ui-compatVersion="edge"
-        data-sap-ui-async="true"
-        data-sap-ui-resourceroots='{"sps.portal": "./"}'
+    <script id="sap-ui-bootstrap" src="https://ui5.sap.com/resources/sap-ui-core.js" data-sap-ui-theme="sap_horizon"
+        data-sap-ui-libs="sap.m,sap.tnt,sap.ui.layout,sap.f,sap.ui.core" data-sap-ui-compatVersion="edge"
+        data-sap-ui-async="true" data-sap-ui-resourceroots='{"sps.portal": "./"}'
         data-sap-ui-oninit="module:sap/ui/core/ComponentSupport">
-    </script>
+        </script>
     <script src="app.js"></script>
 </head>
+
 <body class="sapUiBody sapUiSizeCompact" id="content">
-    <div data-sap-ui-component
-         data-name="sps.portal"
-         data-id="container"
-         data-settings='{"id": "portal"}'
-         style="height: 100%;">
+    <div data-sap-ui-component data-name="sps.portal" data-id="container" data-settings='{"id": "portal"}'
+        style="height: 100%;">
     </div>
 </body>
+
 </html>
