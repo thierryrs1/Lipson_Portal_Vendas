@@ -44,20 +44,10 @@ CONSULTAS_PADRAO = {
     "PEDIDOS": "PORTAL_01_PEDIDOS", "OP_POSICOES": "PORTAL_02_OP_POSICOES", "OP_COMPONENTES": "PORTAL_03_OP_COMPONENTES",
     "ESTRUTURA": "PORTAL_04_ESTRUTURA", "COMPRAS": "PORTAL_05_COMPRAS", "ITENS": "PORTAL_06_ITENS", "LEAD_TIME": "PORTAL_07_LEAD_TIME",
     "DEPOSITOS": "PORTAL_08_DEPOSITOS", "ESTOQUE": "PORTAL_09_ESTOQUE", "EMPENHO": "PORTAL_10_EMPENHO",
-    "ITEM_DEPOSITO": "PORTAL_12_ITEM_DEPOSITO", "FATURADOS": "PORTAL_13_FATURADOS", "CODIGO_CLIENTE": "PORTAL_14_CODIGO_CLIENTE",
-    "OP_OPERACOES": "PORTAL_15_OP_OPERACOES", "RECURSOS": "PORTAL_16_RECURSOS", "RECEBIMENTOS": "PORTAL_17_RECEBIMENTOS",
-    "CLIENTES": "PORTAL_18_CLIENTES", "APONTAMENTOS": "PORTAL_19_APONTAMENTOS", "PARADAS": "PORTAL_20_PARADAS",
-    "USO_CLIENTE": "PORTAL_21_USO_CLIENTE", "FORNECEDORES": "PORTAL_22_FORNECEDORES", "MP_HOMOLOGADA": "PORTAL_23_MP_HOMOLOGADA",
-    "RFA": "PORTAL_24_RFA", "TAXAS": "PORTAL_25_TAXAS", "CONSUMO": "PORTAL_26_CONSUMO", "MRP_BEAS": "PORTAL_27_MRP_BEAS",
-    # WEB52 (v14): lote mínimo do PA (Custos), recebimentos com lote e vida do lote (estoque sem giro)
-    "LOTE_MINIMO": "PORTAL_28_LOTE_MINIMO", "RECEBIMENTOS_LOTE": "PORTAL_29_RECEBIMENTOS_LOTE", "VIDA_LOTE": "PORTAL_30_VIDA_LOTE",
+    "ITEM_DEPOSITO": "PORTAL_12_ITEM_DEPOSITO", "CODIGO_CLIENTE": "PORTAL_14_CODIGO_CLIENTE", "CLIENTES": "PORTAL_18_CLIENTES",
 }
-# WEB50: MP homologada (bloco 23) e MRP do Beas (bloco 27) ficam comentados na v12 até a TI dizer as tabelas — não são lidos
-# até alguém preencher o código na tela Conexão SAP (senão virariam "falha da carga" toda vez)
-NAO_LIGADAS = ("MP_HOMOLOGADA", "MRP_BEAS", "LOTE_MINIMO",
-               "FATURADOS", "APONTAMENTOS", "PARADAS", "OP_OPERACOES", "RECURSOS")
-# abas que, quando não vêm, deixam a COMPRA sem base (a compra fica bloqueada até a carga vir completa)
-AFETAM_COMPRA = ("COMPRAS", "ESTOQUE", "ITENS", "LEAD_TIME", "FORNECEDORES", "RFA", "TAXAS", "CONSUMO", "RECEBIMENTOS", "ITEM_DEPOSITO")
+NAO_LIGADAS: tuple[str, ...] = ()
+AFETAM_COMPRA = ("COMPRAS", "ESTOQUE", "ITENS", "LEAD_TIME", "ITEM_DEPOSITO")
 
 
 def nome_view(codigo: str) -> str:
@@ -447,22 +437,23 @@ def sincronizar(s, origem="MANUAL", usuario_id=None, so_testar=False) -> dict:
         falta = [a for a in OBRIGATORIAS if a not in dados]
         if falta:
             raise ErroSAP(f"Não vieram as abas obrigatórias: {', '.join(falta)}.")
-        atualizar_progresso(68, "Preparando dados lidos do SAP...")
-        conteudo = montar_planilha(dados, _ultima_carga(s), colunas=c.get("_colunas"))
-        from .importacao import ErroImportacao, ler_arquivos
+        from . import carga_sap
         from .main import _importar_carga_sap
         u = s.get(db.Usuario, usuario_id or c.get("usuario_portal_id")) or \
             s.scalar(select(db.Usuario).where(db.Usuario.perfil == "ADMIN", db.Usuario.ativo.is_(True)).limit(1))
         hoje = dt.date.today()
-        nome = f"SAP_{c['modo']}_{dt.datetime.now():%Y-%m-%d_%H%M}.xlsx"
-        atualizar_progresso(76, "Validando estrutura das consultas SAP...")
-        try:
-            lido = ler_arquivos([(nome, conteudo)], hoje)
-        except ErroImportacao as e:
-            erros_limpos = [x for x in (e.erros if hasattr(e, "erros") else [str(e)]) if "corrija a consulta/planilha" not in x]
-            raise ErroSAP("Validação das consultas SAP falhou: " + " | ".join(erros_limpos or [str(e)])) from None
+        nome = f"SAP_{c['modo']}_{dt.datetime.now():%Y-%m-%d_%H%M}"
+        pacote_mem = {"_dados_memoria": dados, "_colunas": c.get("_colunas") or {}}
+        atualizar_progresso(70, "Validando estrutura das consultas SAP em memória...")
+        conf = carga_sap.conferir(pacote_mem, hoje)
+        if not conf["ok"]:
+            raise ErroSAP("Validação das consultas SAP falhou: " + " | ".join(conf["erros"]))
+        atualizar_progresso(77, "Convertendo estruturas, estoques, OPs e pedidos em memória...")
+        lido = carga_sap.converter(pacote_mem, hoje)
+        lido["avisos"] = [f"CONFERÊNCIA DA CARGA: {a}" for a in conf["alertas"]] + lido["avisos"]
+        lido["conferencia"] = conf
         atualizar_progresso(84, "Calculando MRP e atualizando clientes...")
-        r = _importar_carga_sap(lido, [(nome, conteudo)], hoje.isoformat(), f"busca automática no SAP ({reg.origem.lower()})", u, s)
+        r = _importar_carga_sap(lido, [(nome, b"")], hoje.isoformat(), f"busca automática no SAP ({reg.origem.lower()})", u, s)
         if not isinstance(r, dict):
             raise ErroSAP("A importação recusou a carga (usuário sem perfil de Administrador?).")
         reg.importacao_id = r["id"]

@@ -40,10 +40,39 @@ def eh_carga_sap(wb) -> bool:
     return "pedidos" in nomes and "opcomponentes" in nomes
 
 
+class _WsMemoria:
+    def __init__(self, title: str, dados: list[dict], colunas: list[str] | None = None):
+        self.title = title
+        self.dados = dados or []
+        self.colunas = list(colunas or (list(self.dados[0].keys()) if self.dados else []))
+
+
+class _WbMemoria:
+    def __init__(self, dados: dict, colunas: dict | None = None):
+        cols = colunas or {}
+        self.worksheets = [_WsMemoria(aba, linhas, cols.get(aba)) for aba, linhas in (dados or {}).items()]
+
+
+def _abrir_wb(conteudo):
+    if isinstance(conteudo, dict) and "_dados_memoria" in conteudo:
+        return _WbMemoria(conteudo["_dados_memoria"], conteudo.get("_colunas"))
+    return openpyxl.load_workbook(io.BytesIO(conteudo), read_only=True, data_only=True)
+
+
 # --------------------------------------------------------------------------- leitura
 def _tabela(wb, nome_norm, obrig=True):
     for ws in wb.worksheets:
         if _n(ws.title) == nome_norm:
+            if isinstance(ws, _WsMemoria):
+                if not ws.dados:
+                    return []
+                mapa = {k: _n(k) for k in (ws.colunas or list(ws.dados[0].keys())) if _n(k)}
+                out = []
+                for r in ws.dados:
+                    if not r or all(v in (None, "") for v in r.values()):
+                        continue
+                    out.append({nk: r.get(k) for k, nk in mapa.items()})
+                return out
             linhas = list(ws.iter_rows(values_only=True))
             if not linhas:
                 return []
@@ -134,7 +163,7 @@ def converter(conteudo: bytes, hoje: dt.date | None = None, lt_producao: int = 3
     hoje = hoje or dt.date.today()
     r_item = (rastro or "").split("@")[0]
     R = dict(estoque=[], compras=[], empenho=[], demanda=[], semi=[], perda=0.0)
-    wb = openpyxl.load_workbook(io.BytesIO(conteudo), read_only=True, data_only=True)
+    wb = _abrir_wb(conteudo)
     avisos: list[str] = []
     T = {k: _tabela(wb, k) for k in ABAS_OBRIGATORIAS}
     T["leadtime"] = _tabela(wb, "leadtime", obrig=False)
@@ -1268,9 +1297,19 @@ def conferir(conteudo: bytes, hoje: dt.date | None = None) -> dict:
     coluna obrigatória faltando, número/data que não dá para ler); ALERTAS não impedem, mas mostram o que pode
     distorcer o cálculo (item sem cadastro, depósito desconhecido, pedido sem data, linha repetida...)."""
     hoje = hoje or dt.date.today()
-    wb = openpyxl.load_workbook(io.BytesIO(conteudo), read_only=True, data_only=True)
+    wb = _abrir_wb(conteudo)
     abas = {}
     for ws in wb.worksheets:
+        if isinstance(ws, _WsMemoria):
+            hdr = [_n(h) for h in ws.colunas]
+            if not hdr and not ws.dados:
+                abas[_n(ws.title)] = ([], [])
+                continue
+            mapa = {k: _n(k) for k in (ws.colunas or (list(ws.dados[0].keys()) if ws.dados else [])) if _n(k)}
+            regs = [(i, {nk: r.get(k) for k, nk in mapa.items()}) for i, r in enumerate(ws.dados, start=2)
+                    if r and not all(v in (None, "") for v in r.values())]
+            abas[_n(ws.title)] = (hdr, regs)
+            continue
         linhas = list(ws.iter_rows(values_only=True))
         if not linhas:
             abas[_n(ws.title)] = ([], [])

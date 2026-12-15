@@ -79,8 +79,6 @@ def _startup():
         garantir_admin_inicial(s)
         gv.normalizar_prioridades(s)        # R2: prioridades repetidas de antes da regra → renumera pela data e avisa o planejador
         _completar_importacoes_antigas(s)
-        from . import tipos_produto
-        tipos_produto.garantir_padrao(s)
         try:                                 # R4/R8: sem foto do material ainda → foto inicial (as linhas completas passam a proteger a MP)
             if s.scalar(select(db.MaterialEstado).limit(1)) is None:
                 tec = s.scalar(select(db.Cliente).where(db.Cliente.nome == servico.CARGA_GLOBAL))
@@ -101,8 +99,7 @@ def _startup():
         if s.scalar(select(db.Meta).where(db.Meta.mes == "PADRAO")) is None:     # meta padrão (a diretoria muda na tela)
             s.add(db.Meta(mes="PADRAO", valor=45_000_000.0))
             s.commit()
-    from . import emailer, sap_conector
-    emailer.iniciar_agendador()          # e-mail diário dos avisos (só envia quando a TI ativar na tela Conexão SAP / E-mail)
+    from . import sap_conector
     sap_conector.iniciar_agendador()     # busca automática no SAP (só roda quando a TI ativar a conexão)
 
 
@@ -474,8 +471,6 @@ def _foto_material(s, imp, origem, uid, cliente=""):
         # R8: as linhas que ficaram completas nesta carga passam a proteger a MP — recalcula já com elas (o conjunto de
         # linhas completas não muda; só as incompletas podem esperar mais) e grava a foto final
         material.fotografar(s, servico.calculo_global(imp, s), origem, uid, cliente, entradas=ent_)
-        from .portal_compras import fotografar_pcs          # WEB45: o porquê de cada PC novo (1ª carga em que aparece)
-        fotografar_pcs(s, imp)
     except Exception as ex:                # noqa: BLE001 — a importação já foi gravada; o histórico não pode derrubá-la
         import logging
         logging.getLogger(__name__).exception("foto do material")
@@ -517,7 +512,8 @@ def _importar_carga_sap(lido, conteudos, data_base, observacao, u, s, host=None)
         s.flush()
     nome_arq = " + ".join(n for n, _ in conteudos)
     g = db.Importacao(cliente_id=tec.id, usuario_id=u.id, data_base=hoje, arquivo_nome=nome_arq,
-                      arquivo=zlib.compress(conteudos[0][1]), n_geral=len(lido["geral"]), n_pdv=len(lido["pdv"]),
+                      arquivo=zlib.compress(conteudos[0][1]) if conteudos and conteudos[0][1] else None,
+                      n_geral=len(lido["geral"]), n_pdv=len(lido["pdv"]),
                       avisos="\n".join(lido["avisos"]), observacao=observacao)
     ent = dict(geral=lido["geral"], pdv=lido["pdv"], origem=lido["origem"], _abas_verificadas=True,
                lead_time=lido["lead_time"], ignorar=sorted(lido["ignorar"] or {}),
@@ -610,12 +606,6 @@ def _importar_carga_sap(lido, conteudos, data_base, observacao, u, s, host=None)
     _audit(s, u, "importacao_carga_sap", None, importacao=g.id, arquivo=nome_arq, clientes=len(ids))
     s.commit()
     _foto_material(s, g, "CARGA SAP", u.id)
-    try:                                             # WEB44: e-mail do Portal de Compras (resumo e urgentes) — só com o e-mail ligado
-        from . import alertas_compras, emailer
-        if emailer.config(s).get("ativo"):
-            alertas_compras.disparar_pos_carga()
-    except Exception as ex:                          # noqa: BLE001 — e-mail nunca derruba a importação
-        _falha_carga(s, g, "E-mail do Portal de Compras depois da carga", str(ex) or type(ex).__name__, commit=True)
     avisos = list(lido["avisos"]) + av_plan
     avisos.insert(0, f"Clientes da carga: {len(ids)} — ligados {len(ligados)}, criados {len(criados)}.")
     avisos[1:1] = apoio + [f"Ligado: {x}" for x in ligados] + [f"Criado no portal: {x} — confira o nome e libere para os planejadores em Clientes e Usuários." for x in criados]
@@ -1064,8 +1054,9 @@ def _bloqueia_pc_lipson(u, imp, codigo: str, s, cid: int | None = None):
         return
     if not codigo:
         raise HTTPException(400, "Informe o insumo do pedido de compra.")
-    from .rotas_alertas import carga_global
-    _g, out, _e = carga_global(s)
+    tec = s.scalar(select(db.Cliente).where(db.Cliente.nome == servico.CARGA_GLOBAL))
+    _g = s.scalar(select(db.Importacao).where(db.Importacao.cliente_id == tec.id).order_by(db.Importacao.id.desc()).limit(1)) if tec else None
+    out = servico.calculo_global(_g, s) if _g is not None else None
     fontes = ([out["insumos"]] if out else []) + ([servico.resultado(imp, s)["insumos"]] if imp is not None else [])
     dono = next((i.get("dono") for ins in fontes for i in ins if i["codigo"] == codigo), None)
     if dono is None and "@" in codigo:          # insumo sem necessidade: o depósito diz o dono (LB/LA = Lipson)
@@ -1178,8 +1169,7 @@ def relatorio_cliente(iid: int, u=Depends(usuario_atual), s=Depends(get_db)):
 # ------------------------------------------------------------------ módulos extras (cada um em seu arquivo)
 import importlib as _il
 app.include_router(sim.router)
-for _mod in ("rotas_sugestoes", "rotas_comparacao", "rotas_gestor", "resumo_mensal", "rotas_pcp", "rotas_validacao", "rotas_bi",
-             "rotas_alertas", "rotas_sap", "rotas_impactos", "rotas_lipson", "rotas_sap_gravar", "rotas_pcp_bi", "rotas_compras_pc", "rotas_chao", "rotas_resumo", "rotas_pcp_semana", "rotas_material", "tarefas", "disponivel", "faturamento", "cenarios", "portal_compras", "rotas_rfa", "rotas_historico", "rotas_familias", "contratos", "semgiro"):
+for _mod in ("rotas_sugestoes", "rotas_comparacao", "rotas_gestor", "resumo_mensal", "rotas_sap", "rotas_impactos"):
     try:
         app.include_router(_il.import_module(f".{_mod}", __package__).router)
     except ModuleNotFoundError as _e:

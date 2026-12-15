@@ -9,19 +9,33 @@
         <tnt:header>
             <tnt:ToolHeader>
                 <Button icon="sap-icon://menu2" type="Transparent" press="onToggleSideNav" tooltip="Expandir / Recolher Menu"/>
-                <Title text="Materiais e Compras — SPS" level="H5"/>
+                <Title text="Análise de Carteira — SPS" level="H5"/>
                 <ToolbarSeparator/>
-                <Label text="Cliente:" visible="{session>/menu/mostrarSeletorCliente}" class="sapUiTinyMarginEnd"/>
+                <Label text="Cliente:" class="sapUiTinyMarginEnd"/>
                 <Select id="selCliente"
-                        visible="{session>/menu/mostrarSeletorCliente}"
                         selectedKey="{session>/clienteSelecionado}"
                         items="{session>/clientesMenu}"
                         change="onTrocarCliente"
                         width="230px">
                     <core:Item key="{session>id}" text="{session>nome}"/>
                 </Select>
-                <Text text="{session>/resumoCarteiraTexto}" visible="{session>/menu/mostrarSeletorCliente}" class="sapUiSmallMarginBegin"/>
+                <Text text="{session>/resumoCarteiraTexto}" class="sapUiSmallMarginBegin"/>
                 <ToolbarSpacer/>
+                <Button text="Simular"
+                        icon="sap-icon://simulate"
+                        type="Transparent"
+                        visible="{= ${session>/menu/podeSimular} &amp;&amp; !${session>/todosClientes} &amp;&amp; !${session>/simulacao/ativa} }"
+                        press="onIniciarSimulacao"/>
+                <Button text="Gravar Simulação"
+                        icon="sap-icon://save"
+                        type="Accept"
+                        visible="{= !!${session>/simulacao/ativa} }"
+                        press="onGravarSimulacao"/>
+                <Button text="Descartar"
+                        icon="sap-icon://decline"
+                        type="Reject"
+                        visible="{= !!${session>/simulacao/ativa} }"
+                        press="onDescartarSimulacao"/>
                 <ProgressIndicator
                     visible="{= !!${session>/sapProgresso/rodando} }"
                     percentValue="{= Number(${session>/sapProgresso/percentual} || 0) }"
@@ -46,16 +60,15 @@
         <tnt:sideContent>
             <tnt:SideNavigation id="sideNav" itemSelect="onItemSelect" selectedKey="{session>/abaAtual}">
                 <tnt:NavigationList>
-                    <tnt:NavigationListItem text="Materiais e compras" icon="sap-icon://cart" key="grp_materiais" expanded="true">
-                        <tnt:NavigationListItem text="Portal de Compras" key="portal-compras" visible="{session>/menu/portalCompras}"/>
-                        <tnt:NavigationListItem text="Ações de compra" key="acoes-compra" visible="{session>/menu/acoesCompra}"/>
-                        <tnt:NavigationListItem text="Estoque disponível" key="estoque-disponivel" visible="{session>/menu/estoqueDisponivel}"/>
-                        <tnt:NavigationListItem text="Insumos e Compras" key="insumos" visible="{session>/menu/insumos}"/>
-                        <tnt:NavigationListItem text="Pedidos de compra" key="pedidos" visible="{session>/menu/pedidos}"/>
-                        <tnt:NavigationListItem text="Extrato do Insumo" key="extrato" visible="{session>/menu/extrato}"/>
-                        <tnt:NavigationListItem text="Estoque sem giro" key="sem-giro" visible="{session>/menu/semGiro}"/>
-                        <tnt:NavigationListItem text="Insumos da Lipson" key="insumos-lipson" visible="{session>/menu/insumosLipson}"/>
-                        <tnt:NavigationListItem text="Insumos a vencer" key="insumos-vencer" visible="{session>/menu/insumosVencer}"/>
+                    <tnt:NavigationListItem text="Análise" icon="sap-icon://bbyd-dashboard" key="grp_analise" expanded="true">
+                        <tnt:NavigationListItem text="Painel de Pedidos" icon="sap-icon://table-view" key="painel"/>
+                        <tnt:NavigationListItem text="Visão Geral" icon="sap-icon://home" key="geral"/>
+                        <tnt:NavigationListItem text="Resumo de Insumos por Mês" icon="sap-icon://calendar" key="resumo"/>
+                        <tnt:NavigationListItem text="Insumos e Compras" icon="sap-icon://inventory" key="insumos"/>
+                        <tnt:NavigationListItem text="Pedidos de compra" icon="sap-icon://shipping-status" key="pedidos"/>
+                        <tnt:NavigationListItem text="Extrato do Insumo" icon="sap-icon://detail-view" key="extrato"/>
+                        <tnt:NavigationListItem text="Simular e ver impacto" icon="sap-icon://simulate" key="simulador" visible="{session>/menu/podeSimular}"/>
+                        <tnt:NavigationListItem text="Visão do Gestor" icon="sap-icon://business-objects-experience" key="gestor" visible="{session>/menu/gestor}"/>
                     </tnt:NavigationListItem>
                 </tnt:NavigationList>
             </tnt:SideNavigation>
@@ -64,7 +77,7 @@
         <tnt:mainContents>
             <NavContainer id="navContainer">
                 <pages>
-                    <core:Fragment fragmentName="sps.portal.view.fragments.GrupoMateriais" type="XML"/>
+                    <core:Fragment fragmentName="sps.portal.view.fragments.GrupoAnalise" type="XML"/>
                 </pages>
             </NavContainer>
         </tnt:mainContents>

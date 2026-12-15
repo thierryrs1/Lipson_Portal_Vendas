@@ -243,8 +243,7 @@ def gravar(cid: int, d: dict | None = Body(None), u=Depends(usuario_atual), s=De
         raise HTTPException(400, "Você não está no modo simulação.")
     ops = json.loads(sm.ops or "[]")
     from . import impactos
-    from .rotas_pcp import _ultima
-    imp = _ultima(cid, s)
+    imp = s.scalar(select(db.Importacao).where(db.Importacao.cliente_id == cid).order_by(db.Importacao.id.desc()).limit(1))
     antes = servico.calculo_global(imp, s) if imp else None
     motivo = (d.get("motivo") or "").strip()[:80]
     # as linhas mudadas na simulação são o "alvo": o porquê de quem piorou aponta para elas ("o PA X passou na frente")

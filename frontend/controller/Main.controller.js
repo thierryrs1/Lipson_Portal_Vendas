@@ -1,25 +1,45 @@
 sap.ui.define([
     "sap/ui/core/mvc/Controller",
+    "sap/ui/core/Item",
     "sap/m/MessageToast",
     "sap/m/MessageBox",
     "sap/m/Dialog",
     "sap/m/Button",
     "sap/m/Label",
     "sap/m/Input",
-    "sap/m/VBox"
-], function (Controller, MessageToast, MessageBox, Dialog, Button, Label, Input, VBox) {
+    "sap/m/TextArea",
+    "sap/m/Select",
+    "sap/m/Text",
+    "sap/m/Title",
+    "sap/m/Panel",
+    "sap/m/Table",
+    "sap/m/Column",
+    "sap/m/ColumnListItem",
+    "sap/m/ObjectIdentifier",
+    "sap/m/ObjectStatus",
+    "sap/m/VBox",
+    "sap/m/HBox",
+    "sap/m/SearchField",
+    "sap/m/OverflowToolbar",
+    "sap/m/ToolbarSpacer",
+    "sap/ui/model/Sorter",
+    "sap/ui/model/Filter"
+], function (
+    Controller, Item, MessageToast, MessageBox, Dialog, Button, Label, Input, TextArea, Select,
+    Text, Title, Panel, Table, Column, ColumnListItem, ObjectIdentifier, ObjectStatus,
+    VBox, HBox, SearchField, OverflowToolbar, ToolbarSpacer, Sorter, Filter
+) {
     "use strict";
 
     var MAPA_PAGINAS = {
-        "portal-compras": "page_portal_compras",
-        "acoes-compra": "page_acoes_compra",
-        "estoque-disponivel": "page_estoque_disponivel",
+        "painel": "page_painel",
+        "geral": "page_geral",
+        "resumo": "page_resumo",
         "insumos": "page_insumos",
         "pedidos": "page_pedidos",
         "extrato": "page_extrato",
-        "sem-giro": "page_sem_giro",
-        "insumos-lipson": "page_insumos_lipson",
-        "insumos-vencer": "page_insumos_vencer"
+        "simulador": "page_simulador",
+        "gestor": "page_gestor"
     };
 
     return Controller.extend("sps.portal.controller.Main", {
@@ -46,17 +66,16 @@ sap.ui.define([
                 if (oTable.data("spsSortInit")) { return; }
                 oTable.data("spsSortInit", true);
 
-                // Filtro rápido automático no headerToolbar
-                if (!oTable.getHeaderToolbar()) {
-                    var oSearch = new sap.m.SearchField({
-                        width: "280px",
+                if (!oTable.getHeaderToolbar() && oTable.getId().indexOf("tblPainelPedidos") < 0) {
+                    var oSearch = new SearchField({
+                        width: "260px",
                         placeholder: "Filtrar nesta tabela...",
                         liveChange: function (oEvt) {
                             var sQ = String(oEvt.getParameter("newValue") || "").trim().toLowerCase();
                             var oBind = oTable.getBinding("items");
                             if (!oBind) { return; }
                             if (!sQ) { oBind.filter([]); return; }
-                            oBind.filter([new sap.ui.model.Filter({
+                            oBind.filter([new Filter({
                                 path: "",
                                 test: function (oObj) {
                                     return JSON.stringify(oObj || {}).toLowerCase().indexOf(sQ) >= 0;
@@ -64,12 +83,11 @@ sap.ui.define([
                             })]);
                         }
                     });
-                    oTable.setHeaderToolbar(new sap.m.OverflowToolbar({
-                        content: [new sap.m.ToolbarSpacer(), oSearch]
+                    oTable.setHeaderToolbar(new OverflowToolbar({
+                        content: [new ToolbarSpacer(), oSearch]
                     }));
                 }
 
-                // Ordenação por duplo clique no cabeçalho de cada coluna
                 var aCols = oTable.getColumns();
                 var oTpl = oTable.getBindingInfo("items") && oTable.getBindingInfo("items").template;
                 var aCells = (oTpl && oTpl.getCells) ? oTpl.getCells() : [];
@@ -94,7 +112,7 @@ sap.ui.define([
                         if (!oBind) { return; }
                         var bDesc = !oCol.data("spsDesc");
                         oCol.data("spsDesc", bDesc);
-                        oBind.sort(new sap.ui.model.Sorter(sPath, bDesc));
+                        oBind.sort(new Sorter(sPath, bDesc));
                     });
                 });
             });
@@ -124,9 +142,8 @@ sap.ui.define([
                         }
                     }).catch(function () {});
                 }
-                var m = oModel.getProperty("/menu") || {};
                 var sSalva = localStorage.getItem("sps_aba_atual");
-                var sInicial = (sSalva && MAPA_PAGINAS[sSalva]) ? sSalva : (m.portalCompras ? "portal-compras" : "estoque-disponivel");
+                var sInicial = (sSalva && MAPA_PAGINAS[sSalva]) ? sSalva : "painel";
                 that._navegarParaAba(sInicial);
             }).catch(function () {
                 that.getOwnerComponent().getRouter().navTo("login", {}, true);
@@ -159,14 +176,25 @@ sap.ui.define([
             var oModel = this._model();
             if (cid === null || cid === undefined || isNaN(cid)) { return; }
 
+            if (cid > 0) {
+                window.PortalApp.obterSimulacao(cid).then(function (sim) {
+                    oModel.setProperty("/simulacao", sim || { ativa: false });
+                }).catch(function () {
+                    oModel.setProperty("/simulacao", { ativa: false });
+                });
+            } else {
+                oModel.setProperty("/simulacao", { ativa: false });
+            }
+
             window.PortalApp.obterAtualCliente(cid).then(function (res) {
                 var proc = window.PortalApp.processarCarteiraAtual(res);
                 Object.keys(proc).forEach(function (k) {
                     oModel.setProperty("/" + k, proc[k]);
                 });
+                that.onFiltrarPainel();
                 that.onFiltrarInsumos();
                 var sAba = oModel.getProperty("/abaAtual");
-                if (["extrato", "pedidos"].indexOf(sAba) >= 0) {
+                if (["resumo", "extrato", "pedidos", "simulador"].indexOf(sAba) >= 0) {
                     that._carregarDadosDaAba(sAba);
                 }
             }).catch(function () {
@@ -183,6 +211,7 @@ sap.ui.define([
             var sKey = oItem.getKey();
             localStorage.setItem("sps_cliente_id", sKey);
             this._model().setProperty("/clienteSelecionado", sKey);
+            this.onLimparFiltrosPainel();
             this._carregarCarteiraAtual(Number(sKey));
         },
 
@@ -214,128 +243,418 @@ sap.ui.define([
             }
         },
 
+        onIrParaPainel: function () {
+            this._navegarParaAba("painel");
+        },
+
         _carregarDadosDaAba: function (sKey) {
             switch (sKey) {
-                case "portal-compras": this.onCarregarPortalCompras(); break;
-                case "acoes-compra": this.onCarregarAcoesCompra(); break;
-                case "estoque-disponivel": this.onCarregarEstoqueDisponivel(); break;
+                case "painel": this.onFiltrarPainel(); break;
+                case "resumo": this.onCarregarResumoMensal(); break;
                 case "insumos": this.onFiltrarInsumos(); break;
-                case "pedidos": this.onCarregarPedidosCompra(); break;
+                case "pedidos": this.onCarregarAjustesPC(); break;
                 case "extrato": this.onCarregarExtratoSelecionado(); break;
-                case "sem-giro": this.onCarregarSemGiro(); break;
-                case "insumos-lipson": this.onCarregarInsumosLipson(); break;
-                case "insumos-vencer": this.onCarregarInsumosVencer(); break;
+                case "simulador": this.onCarregarSimulador(); break;
+                case "gestor": this.onCarregarGestor(); break;
                 default: break;
             }
         },
 
-        // ==================== MATERIAIS E COMPRAS (9 ABAS) ====================
-        onCarregarPortalCompras: function () {
+        // ==================== 1. PAINEL DE PEDIDOS ====================
+        onKpiPainelTodos: function () { this._setGrupoPainel("todos", false); },
+        onKpiPainelNoPrazo: function () { this._setGrupoPainel("no_prazo", false); },
+        onKpiPainelAtrasa: function () { this._setGrupoPainel("atrasa", false); },
+        onKpiPainelComprar: function () { this._setGrupoPainel("comprar", false); },
+        onKpiPainelProduzidos: function () { this._setGrupoPainel("produzidos", false); },
+        onKpiPainelPriorizados: function () {
             var oModel = this._model();
-            window.PortalApp.portalComprasHoje().then(function (r) { oModel.setProperty("/portalComprasDados/hoje", r || {}); }).catch(function () {});
-            window.PortalApp.portalComprasCarrinho().then(function (r) { oModel.setProperty("/portalComprasDados/carrinho", r || { itens: [], total: 0 }); }).catch(function () {});
+            var bAtual = !!oModel.getProperty("/filtroPainel/soPriorizados");
+            oModel.setProperty("/filtroPainel/soPriorizados", !bAtual);
+            this.onFiltrarPainel();
         },
 
-        onSelecionarSubAbaPortalCompras: function (oEvent) {
-            var sKey = oEvent.getParameter("key");
+        _setGrupoPainel: function (sGrupo, bSoPrio) {
             var oModel = this._model();
-            if (sKey === "sugestoes" && !(oModel.getProperty("/portalComprasDados/sugestoes") || []).length) {
-                window.PortalApp.portalComprasSugestoes().then(function (r) { oModel.setProperty("/portalComprasDados/sugestoes", (r && r.sugestoes) || []); }).catch(function () {});
-            } else if (sKey === "pedidos" && !(oModel.getProperty("/portalComprasDados/pedidos") || []).length) {
-                window.PortalApp.portalComprasPedidos().then(function (r) { oModel.setProperty("/portalComprasDados/pedidos", (r && r.pedidos) || r || []); }).catch(function () {});
-            } else if (sKey === "rfa" && !(oModel.getProperty("/portalComprasDados/rfa/donos") || []).length) {
-                window.PortalApp.portalComprasRfaValidacao().then(function (r) { oModel.setProperty("/portalComprasDados/rfa", r || { donos: [] }); }).catch(function () {});
+            oModel.setProperty("/filtroPainel/grupo", sGrupo);
+            oModel.setProperty("/filtroPainel/soPriorizados", !!bSoPrio);
+            this.onFiltrarPainel();
+        },
+
+        onLimparFiltrosPainel: function () {
+            var oModel = this._model();
+            var bMais = !!oModel.getProperty("/filtroPainel/verMaisColunas");
+            oModel.setProperty("/filtroPainel", {
+                busca: "",
+                grupo: "todos",
+                cliente: "",
+                pedido: "",
+                mes: "",
+                soPriorizados: false,
+                verMaisColunas: bMais
+            });
+            this.onFiltrarPainel();
+        },
+
+        onFiltrarPainel: function () {
+            var oModel = this._model();
+            var lista = oModel.getProperty("/painel") || [];
+            var fp = oModel.getProperty("/filtroPainel") || {};
+            var q = String(fp.busca || "").trim().toLowerCase();
+            var g = fp.grupo || "todos";
+
+            var filt = lista.filter(function (p) {
+                var sit = String(p.situacao || "");
+                if (g === "no_prazo" && sit !== "NO PRAZO") { return false; }
+                if (g === "atrasa" && sit.indexOf("ATRASA") !== 0) { return false; }
+                if (g === "comprar" && sit.indexOf("COMPRAR") < 0) { return false; }
+                if (g === "produzidos" && ["PRODUZIDO", "PRODUZINDO", "REPROVADO"].indexOf(sit) < 0) { return false; }
+                if (fp.soPriorizados && (p.prioridade === null || p.prioridade === undefined)) { return false; }
+                if (fp.cliente && p.cliente !== fp.cliente) { return false; }
+                if (fp.pedido && p.pedido_cliente !== fp.pedido) { return false; }
+                if (fp.mes && String(p.entrega_considerada || "").slice(0, 7) !== fp.mes) { return false; }
+                if (!q) { return true; }
+                var txt = [p.pa, p.produto, p.pedido_cliente, p.cliente, p.situacao, p.o_que_falta].join(" ").toLowerCase();
+                return txt.indexOf(q) >= 0;
+            });
+            oModel.setProperty("/painelFiltrado", filt);
+        },
+
+        onClicarMesVisaoGeral: function (oEvent) {
+            var oMes = oEvent.getSource().getBindingContext("session").getObject();
+            if (oMes && oMes.mes && oMes.mes !== "sem data") {
+                this._model().setProperty("/filtroPainel/mes", oMes.mes);
+                this._navegarParaAba("painel");
             }
         },
 
-        onAdicionarSugestaoCarrinho: function (oEvent) {
+        onExportarPainelExcel: function () {
+            var iid = this._model().getProperty("/importacaoId");
+            if (!iid) { MessageToast.show("Sem carteira ativa."); return; }
+            window.PortalApp.baixarUrl("/api/importacoes/" + iid + "/exportar/painel");
+        },
+
+        onBaixarRelatorioCliente: function () {
+            var iid = this._model().getProperty("/importacaoId");
+            if (!iid) { MessageToast.show("Sem carteira ativa."); return; }
+            window.PortalApp.baixarUrl("/api/importacoes/" + iid + "/relatorio-cliente");
+        },
+
+        onManterDecisaoPendente: function (oEvent) {
             var that = this;
-            var oSug = oEvent.getSource().getBindingContext("session").getObject();
-            window.PortalApp.adicionarCarrinho({
-                codigo: oSug.codigo,
-                quantidade: Number(oSug.sugerido || oSug.total || 1),
-                cod_fornecedor: oSug.cod_fornecedor || "",
-                fornecedor: oSug.fornecedor || ""
-            }).then(function () {
-                MessageToast.show("Adicionado ao carrinho!");
-                that.onCarregarPortalCompras();
+            var cid = this._cid();
+            var oPend = oEvent.getSource().getBindingContext("session").getObject();
+            window.PortalApp.resolverDecisaoPendente(cid, oPend.decisao_id, "manter", oPend.entrega_nova).then(function () {
+                MessageToast.show("Decisão mantida na nova data!");
+                that._carregarCarteiraAtual(cid);
             }).catch(function (e) { MessageBox.error(e.message); });
         },
 
-        onRemoverItemCarrinho: function (oEvent) {
+        onDescartarDecisaoPendente: function (oEvent) {
             var that = this;
-            var oItem = oEvent.getSource().getBindingContext("session").getObject();
-            window.PortalApp.removerCarrinho(oItem.id).then(function () {
-                MessageToast.show("Item removido do carrinho.");
-                that.onCarregarPortalCompras();
+            var cid = this._cid();
+            var oPend = oEvent.getSource().getBindingContext("session").getObject();
+            window.PortalApp.resolverDecisaoPendente(cid, oPend.decisao_id, "descartar", null).then(function () {
+                MessageToast.show("Decisão descartada.");
+                that._carregarCarteiraAtual(cid);
             }).catch(function (e) { MessageBox.error(e.message); });
         },
 
-        onGerarPedidosCarrinho: function () {
+        // ---- Modal [+] Detalhes do PA (explosão insumo a insumo + mensagem + decisões)
+        onAbrirDetalhePA: function (oEvent) {
             var that = this;
-            window.PortalApp.gerarPedidosCarrinho().then(function () {
-                MessageBox.success("Pedidos de compra gerados com sucesso!");
-                that.onCarregarPortalCompras();
-            }).catch(function (e) { MessageBox.error(e.message); });
-        },
-
-        onBaixarPdfPedidoPortal: function (oEvent) {
-            var oPed = oEvent.getSource().getBindingContext("session").getObject();
-            window.PortalApp.baixarUrl("/api/portal-compras/pedidos/" + oPed.id + "/pdf");
-        },
-
-        onCancelarPedidoPortal: function (oEvent) {
-            var that = this;
-            var oPed = oEvent.getSource().getBindingContext("session").getObject();
-            window.PortalApp.cancelarPedidoPortal(oPed.id, "Cancelado no Portal UI5").then(function () {
-                MessageToast.show("Pedido cancelado.");
-                that.onCarregarPortalCompras();
-            }).catch(function (e) { MessageBox.error(e.message); });
-        },
-
-        onCarregarAcoesCompra: function () {
             var oModel = this._model();
-            window.PortalApp.obterAcoesCompra().then(function (r) {
-                oModel.setProperty("/acoesCompraDados/acoes", (r && r.acoes) || []);
-            }).catch(function () {});
+            var oLinha = oEvent.getSource().getBindingContext("session").getObject();
+            if (!oLinha) { return; }
+            var menu = oModel.getProperty("/menu") || {};
+            var cid = oLinha.cliente_id || this._cid();
+
+            var inpPrio = new Input({ value: oLinha.prioridade !== null && oLinha.prioridade !== undefined ? String(oLinha.prioridade) : "", width: "90px", placeholder: "1, 2...", editable: !!menu.podeEditar });
+            var inpPrioGeral = new Input({ value: oLinha.prioridade_geral !== null && oLinha.prioridade_geral !== undefined ? String(oLinha.prioridade_geral) : "", width: "90px", placeholder: "Geral", editable: !!menu.editaPrioGeral });
+            var inpDataMan = new Input({ value: oLinha.data_manual || "", width: "135px", placeholder: "AAAA-MM-DD", editable: !!(menu.alteraDataPV && !oLinha.data_programada) });
+            var selSit = new Select({
+                width: "160px",
+                selectedKey: oLinha.situacao_pa || "A PRODUZIR",
+                enabled: !!menu.podeEditar,
+                items: ["A PRODUZIR", "GL FABRICADO", "PRODUZINDO", "PRODUZIDO", "REPROVADO"].map(function (s) {
+                    return new Item({ key: s, text: s });
+                })
+            });
+            var inpLt = new Input({ value: oLinha.lt_producao !== null && oLinha.lt_producao !== undefined ? String(oLinha.lt_producao) : "", width: "95px", placeholder: String(oLinha.lt_considerado || 32), editable: !!menu.podeEditar });
+            var inpObs = new Input({ value: oLinha.observacao || "", width: "220px", placeholder: "Observação do planejador", editable: !!menu.podeEditar });
+
+            var oTblIns = new Table({
+                noDataText: "Sem insumos explodidos para este PA.",
+                columns: [
+                    new Column({ width: "160px", header: new Text({ text: "Insumo (clique p/ extrato)" }) }),
+                    new Column({ width: "105px", hAlign: "End", header: new Text({ text: "(−) Consumo" }) }),
+                    new Column({ width: "145px", hAlign: "End", header: new Text({ text: "Saldo antes → depois" }) }),
+                    new Column({ header: new Text({ text: "Falta deste PA e como resolver" }) }),
+                    new Column({ width: "110px", header: new Text({ text: "Completo em" }) }),
+                    new Column({ width: "145px", header: new Text({ text: "Situação" }) })
+                ]
+            });
+
+            var dlg;
+            (oLinha._insumosDetalhe || []).forEach(function (ins) {
+                oTblIns.addItem(new ColumnListItem({
+                    type: "Active",
+                    press: function () {
+                        if (dlg) { dlg.close(); }
+                        oModel.setProperty("/extratoDados/codigoSelecionado", ins.codigo);
+                        that._navegarParaAba("extrato");
+                    },
+                    cells: [
+                        new ObjectIdentifier({ title: ins.codigo, text: ins.descricao }),
+                        new Text({ text: ins._consumoFmt }),
+                        new Text({ text: ins._saldoAntesDepois }),
+                        new ObjectStatus({ text: ins._comoResolver, state: ins._state }),
+                        new Text({ text: ins._chegaFmt }),
+                        new ObjectStatus({ text: ins.situacao, state: ins._state })
+                    ]
+                }));
+            });
+
+            var fnEnviarDecisao = function (extra) {
+                if (!cid || cid <= 0) {
+                    MessageBox.warning("Selecione um cliente específico (ou uma linha com cliente identificado) para gravar decisões.");
+                    return;
+                }
+                var corpo = Object.assign({
+                    pa: oLinha.pa,
+                    pedido: oLinha.pedido_cliente,
+                    entrega_pdv: oLinha.entrega_pdv,
+                    ocorrencia: oLinha.ocorrencia || 1,
+                    prioridade: inpPrio.getValue().trim() === "" ? null : Number(inpPrio.getValue().trim()),
+                    prioridade_geral: inpPrioGeral.getValue().trim() === "" ? null : Number(inpPrioGeral.getValue().trim()),
+                    data_manual: inpDataMan.getValue().trim() || null,
+                    situacao: selSit.getSelectedKey(),
+                    lt_producao: inpLt.getValue().trim() === "" ? null : Number(inpLt.getValue().trim()),
+                    observacao: inpObs.getValue()
+                }, extra || {});
+
+                window.PortalApp.salvarDecisaoPainel(cid, corpo).then(function (r) {
+                    MessageToast.show((r && r.aviso) ? r.aviso : "Decisão gravada e carteira recalculada!");
+                    dlg.close();
+                    that._carregarCarteiraAtual(that._cid());
+                }).catch(function (err) {
+                    var d = err.dados || {};
+                    if (err.status === 409 && d.precisa_renumerar) {
+                        var listaTxt = (d.renumerar || []).map(function (x) {
+                            return x.pa + " (" + window.PortalApp.pedCurto(x.pedido) + "): #" + x.de + " → #" + x.para;
+                        }).join("\n");
+                        MessageBox.confirm("Esta prioridade já existe neste cliente. Deseja confirmar e renumerar?\n\n" + listaTxt, {
+                            onClose: function (sAction) {
+                                if (sAction === MessageBox.Action.OK) {
+                                    fnEnviarDecisao(Object.assign({}, extra, { confirma_renumerar: true }));
+                                }
+                            }
+                        });
+                        return;
+                    }
+                    if (err.status === 409 && d.precisa_motivo) {
+                        fnEnviarDecisao(Object.assign({}, extra, { motivo: "Priorização alinhada com o cliente", observacao_motivo: inpObs.getValue() || "Priorização no Painel UI5" }));
+                        return;
+                    }
+                    MessageBox.error(err.message || "Erro ao gravar decisão.");
+                });
+            };
+
+            dlg = new Dialog({
+                title: oLinha.pa + " — " + oLinha._produtoLimpo + " (Pedido " + oLinha._pedidoCurto + ")",
+                contentWidth: "1080px",
+                contentHeight: "620px",
+                resizable: true,
+                draggable: true,
+                content: new VBox({
+                    class: "sapUiSmallMargin",
+                    items: [
+                        new Panel({
+                            headerText: "Mensagem pronta para o cliente",
+                            class: "sapUiSmallMarginBottom",
+                            content: new HBox({
+                                alignItems: "Center",
+                                justifyContent: "SpaceBetween",
+                                items: [
+                                    new Text({ text: oLinha.mensagem || "—" }),
+                                    new Button({
+                                        text: "Copiar mensagem",
+                                        icon: "sap-icon://copy",
+                                        press: function () {
+                                            if (navigator.clipboard) {
+                                                navigator.clipboard.writeText(oLinha.mensagem || "");
+                                                MessageToast.show("Mensagem copiada!");
+                                            }
+                                        }
+                                    })
+                                ]
+                            })
+                        }),
+                        new Panel({
+                            headerText: "Decisões do Planejador / PCP (recalculam a fila na hora)",
+                            visible: !!menu.podeEditar,
+                            class: "sapUiSmallMarginBottom",
+                            content: new HBox({
+                                wrap: "Wrap",
+                                alignItems: "End",
+                                items: [
+                                    new VBox({ class: "sapUiSmallMarginEnd", items: [new Label({ text: "Prioridade Cliente" }), inpPrio] }),
+                                    new VBox({ class: "sapUiSmallMarginEnd", items: [new Label({ text: "Prioridade Geral" }), inpPrioGeral] }),
+                                    new VBox({ class: "sapUiSmallMarginEnd", items: [new Label({ text: "Data Manual" }), inpDataMan] }),
+                                    new VBox({ class: "sapUiSmallMarginEnd", items: [new Label({ text: "Situação do PA" }), selSit] }),
+                                    new VBox({ class: "sapUiSmallMarginEnd", items: [new Label({ text: "LT Produção (d)" }), inpLt] }),
+                                    new VBox({ class: "sapUiSmallMarginEnd", items: [new Label({ text: "Observação" }), inpObs] }),
+                                    new Button({ text: "Gravar Decisões", type: "Emphasized", icon: "sap-icon://save", press: function () { fnEnviarDecisao({}); } })
+                                ]
+                            })
+                        }),
+                        new Title({ text: "Explosão de Insumos desta Linha (" + (oLinha._insumosDetalhe || []).length + ")", level: "H6", class: "sapUiTinyMarginBottom" }),
+                        oTblIns
+                    ]
+                }),
+                endButton: new Button({ text: "Fechar", press: function () { dlg.close(); } }),
+                afterClose: function () { dlg.destroy(); }
+            });
+            this.getView().addDependent(dlg);
+            dlg.open();
         },
 
-        onMarcarAcaoCompraFeita: function (oEvent) {
-            var that = this;
-            var oAcao = oEvent.getSource().getBindingContext("session").getObject();
-            window.PortalApp.marcarAcaoCompraFeita(oAcao.chave, true, "Concluída no Portal UI5").then(function () {
-                MessageToast.show("Ação marcada como feita!");
-                that.onCarregarAcoesCompra();
-            }).catch(function (e) { MessageBox.error(e.message); });
-        },
-
-        onDecidirAcaoCompraPadrao: function (oEvent) {
-            var that = this;
-            var oAcao = oEvent.getSource().getBindingContext("session").getObject();
-            window.PortalApp.decidirAcaoCompra({
-                chave: oAcao.chave,
-                decisao: "COMO SUGERIDO",
-                quantidade: oAcao.quantidade,
-                motivo: "",
-                observacao: "Aprovado conforme sugestão MRP"
-            }).then(function () {
-                MessageToast.show("Decisão gravada!");
-                that.onCarregarAcoesCompra();
-            }).catch(function (e) { MessageBox.error(e.message); });
-        },
-
-        onCarregarEstoqueDisponivel: function () {
+        // ---- Modal Mensagens por Pedido do Cliente
+        onAbrirMensagensPorPedido: function () {
             var oModel = this._model();
-            var dt = oModel.getProperty("/estoqueDispDados/data") || "";
-            window.PortalApp.obterEstoqueDisponivel(dt).then(function (r) {
-                oModel.setProperty("/estoqueDispDados/itens", (r && r.itens) || []);
-                if (r && r.data && !dt) { oModel.setProperty("/estoqueDispDados/data", r.data); }
-            }).catch(function () {});
-            window.PortalApp.obterEstoqueLotes().then(function (r) {
-                oModel.setProperty("/estoqueDispDados/lotes", (r && (r.lotes || r.itens)) || []);
+            var painel = oModel.getProperty("/painelFiltrado") || oModel.getProperty("/painel") || [];
+            var clis = oModel.getProperty("/clientesMenu") || [];
+            var selId = String(oModel.getProperty("/clienteSelecionado"));
+            var oCli = clis.filter(function (c) { return String(c.id) === selId; })[0];
+            var dtBase = oModel.getProperty("/importacaoInfo/data_base");
+            var msgs = window.PortalApp.gerarMensagensPorPedido(painel, oCli ? oCli.nome : "", dtBase);
+
+            var aPanels = msgs.map(function (m) {
+                return new Panel({
+                    headerText: "Pedido " + m.pedido,
+                    class: "sapUiTinyMarginBottom",
+                    content: new VBox({
+                        items: [
+                            new Button({
+                                text: "Copiar texto deste pedido",
+                                icon: "sap-icon://copy",
+                                class: "sapUiTinyMarginBottom",
+                                press: function () {
+                                    if (navigator.clipboard) {
+                                        navigator.clipboard.writeText(m.texto);
+                                        MessageToast.show("Texto do pedido " + m.pedido + " copiado!");
+                                    }
+                                }
+                            }),
+                            new TextArea({ value: m.texto, rows: 5, width: "100%", editable: false })
+                        ]
+                    })
+                });
+            });
+
+            var dlg = new Dialog({
+                title: "Mensagens por pedido do cliente (" + msgs.length + ")",
+                contentWidth: "760px",
+                contentHeight: "540px",
+                resizable: true,
+                content: new VBox({ class: "sapUiSmallMargin", items: aPanels }),
+                endButton: new Button({ text: "Fechar", press: function () { dlg.close(); } }),
+                afterClose: function () { dlg.destroy(); }
+            });
+            this.getView().addDependent(dlg);
+            dlg.open();
+        },
+
+        // ---- Modal Mudar Data do Pedido de Venda
+        onAbrirModalDataPV: function (oEvent) {
+            var that = this;
+            var oLinha = oEvent.getSource().getBindingContext("session").getObject();
+            var cid = oLinha.cliente_id || this._cid();
+            var motivos = this._model().getProperty("/motivosPV") || [];
+
+            var inpData = new Input({ value: oLinha.entrega_considerada || oLinha.entrega_pdv || "", placeholder: "AAAA-MM-DD" });
+            var selMot = new Select({
+                width: "100%",
+                items: motivos.map(function (m) { return new Item({ key: m.key, text: m.text }); })
+            });
+            var inpObs = new TextArea({ rows: 2, width: "100%", placeholder: "Observação (obrigatória se escolher 'Outro')" });
+
+            var dlg = new Dialog({
+                title: "Mudar data do Pedido de Venda — " + oLinha.pa,
+                contentWidth: "460px",
+                content: new VBox({
+                    class: "sapUiSmallMargin",
+                    items: [
+                        new Text({ text: "Pedido " + oLinha._pedidoCurto + " · Entrega atual: " + oLinha._entregaPdvFmt + " · Previsão: " + oLinha._previsaoFmt, class: "sapUiSmallMarginBottom" }),
+                        new Label({ text: "Nova data de entrega (AAAA-MM-DD)" }),
+                        inpData,
+                        new Label({ text: "Motivo", class: "sapUiSmallMarginTop" }),
+                        selMot,
+                        new Label({ text: "Observação", class: "sapUiSmallMarginTop" }),
+                        inpObs
+                    ]
+                }),
+                beginButton: new Button({
+                    text: "Gravar nova data",
+                    type: "Emphasized",
+                    press: function () {
+                        var sNova = inpData.getValue().trim();
+                        var sMot = selMot.getSelectedKey();
+                        var sObs = inpObs.getValue().trim();
+                        if (!sNova) { MessageToast.show("Informe a nova data."); return; }
+                        if (sMot === "Outro" && !sObs) { MessageToast.show("Escreva o motivo na observação."); return; }
+                        window.PortalApp.alterarDataPV(cid, {
+                            pa: oLinha.pa,
+                            pedido: oLinha.pedido_cliente,
+                            entrega_pdv: oLinha.entrega_pdv,
+                            ocorrencia: oLinha.ocorrencia || 1,
+                            data: sNova,
+                            motivo: sMot,
+                            observacao: sObs
+                        }).then(function (res) {
+                            dlg.close();
+                            that._carregarCarteiraAtual(that._cid());
+                            MessageBox.success((res.texto || "Data alterada!") + "\nMelhoram: " + (res.melhoraram || 0) + " · Pioram: " + (res.pioraram || 0));
+                        }).catch(function (e) { MessageBox.error(e.message); });
+                    }
+                }),
+                endButton: new Button({ text: "Cancelar", press: function () { dlg.close(); } }),
+                afterClose: function () { dlg.destroy(); }
+            });
+            this.getView().addDependent(dlg);
+            dlg.open();
+        },
+
+        // ==================== 3. RESUMO DE INSUMOS POR MÊS ====================
+        onCarregarResumoMensal: function () {
+            var oModel = this._model();
+            var iid = oModel.getProperty("/importacaoId");
+            if (!iid) { return; }
+            var base = oModel.getProperty("/resumoMensalDados/base") || "necessidade";
+            var valor = oModel.getProperty("/resumoMensalDados/valor") || "necessidade";
+            window.PortalApp.obterResumoMensal(iid, base, valor).then(function (r) {
+                var meses = (r && r.meses) || [];
+                var linhas = ((r && r.linhas) || []).map(function (l) {
+                    var partes = meses.map(function (m) {
+                        var v = (l.meses && l.meses[m]) || 0;
+                        return v ? (window.PortalApp.rotMes(m) + ": " + window.PortalApp.fmtNum(v)) : null;
+                    }).filter(Boolean);
+                    return Object.assign({}, l, { _mesesResumo: partes.join("  |  ") || "—" });
+                });
+                oModel.setProperty("/resumoMensalDados/mesesTexto", meses.map(window.PortalApp.rotMes).join(", ") || "—");
+                oModel.setProperty("/resumoMensalDados/linhas", linhas);
             }).catch(function () {});
         },
 
+        onExportarResumoMensalExcel: function () {
+            var oModel = this._model();
+            var iid = oModel.getProperty("/importacaoId");
+            if (!iid) { return; }
+            var base = oModel.getProperty("/resumoMensalDados/base") || "necessidade";
+            var valor = oModel.getProperty("/resumoMensalDados/valor") || "necessidade";
+            window.PortalApp.baixarUrl("/api/importacoes/" + iid + "/exportar-resumo-mensal?base=" + base + "&valor=" + valor);
+        },
+
+        // ==================== 4. INSUMOS E COMPRAS ====================
         onFiltrarInsumos: function () {
             var oModel = this._model();
             var lista = oModel.getProperty("/insumos") || [];
@@ -355,19 +674,16 @@ sap.ui.define([
             window.PortalApp.baixarUrl("/api/importacoes/" + iid + "/exportar/insumos");
         },
 
-        onCarregarPedidosCompra: function () {
+        // ==================== 5. PEDIDOS DE COMPRA ====================
+        onCarregarAjustesPC: function () {
             var oModel = this._model();
             var cid = this._cid();
-            window.PortalApp.obterTodosPedidosCompra().then(function (r) {
-                oModel.setProperty("/pedidosCompraDados/todosSap", (r && r.pedidos) || []);
-            }).catch(function () {});
-            window.PortalApp.obterPedidosExcesso().then(function (r) {
-                oModel.setProperty("/pedidosCompraDados/excesso", (r && r.pedidos) || []);
-            }).catch(function () {});
             if (cid && cid > 0) {
                 window.PortalApp.listarAjustesPC(cid).then(function (aj) {
-                    oModel.setProperty("/pedidosCompraDados/ajustes", aj || []);
+                    oModel.setProperty("/ajustesPC", aj || []);
                 }).catch(function () {});
+            } else {
+                oModel.setProperty("/ajustesPC", []);
             }
         },
 
@@ -377,20 +693,12 @@ sap.ui.define([
             window.PortalApp.baixarUrl("/api/importacoes/" + iid + "/exportar/pedidos");
         },
 
-        onChecarPcExcesso: function (oEvent) {
-            var that = this;
-            var oPc = oEvent.getSource().getBindingContext("session").getObject();
-            window.PortalApp.checarPedidoExcesso(oPc.chave, "Verificado no Portal UI5", false).then(function () {
-                MessageToast.show("PC marcado como verificado.");
-                that.onCarregarPedidosCompra();
-            }).catch(function (e) { MessageBox.error(e.message); });
-        },
-
         onSalvarAjustePC: function () {
             var that = this;
             var cid = this._cid();
             if (!cid || cid <= 0) { MessageBox.warning("Selecione um cliente específico."); return; }
-            var f = this._model().getProperty("/pedidosCompraDados/novoAjuste");
+            var f = this._model().getProperty("/novoAjustePC");
+            if (!f.codigo || !f.numero) { MessageToast.show("Informe Código do Insumo e Nº do PC."); return; }
             window.PortalApp.salvarAjustePC(cid, {
                 codigo: f.codigo,
                 numero: f.numero,
@@ -398,9 +706,10 @@ sap.ui.define([
                 quantidade: f.quantidade === "" ? null : Number(f.quantidade),
                 observacao: f.observacao || ""
             }).then(function () {
-                MessageToast.show("Ajuste de PC incluído!");
+                MessageToast.show("Ajuste aplicado no cálculo!");
+                that._model().setProperty("/novoAjustePC", { codigo: "", numero: "", quantidade: "", data: "", observacao: "" });
                 that._carregarCarteiraAtual(cid);
-                that.onCarregarPedidosCompra();
+                that.onCarregarAjustesPC();
             }).catch(function (e) { MessageBox.error(e.message); });
         },
 
@@ -411,20 +720,17 @@ sap.ui.define([
             window.PortalApp.excluirAjustePC(cid, oAj.id).then(function () {
                 MessageToast.show("Ajuste removido.");
                 that._carregarCarteiraAtual(cid);
-                that.onCarregarPedidosCompra();
+                that.onCarregarAjustesPC();
             }).catch(function (e) { MessageBox.error(e.message); });
         },
 
+        // ==================== 6. EXTRATO DO INSUMO ====================
         onAbrirExtratoDeItem: function (oEvent) {
             var oObj = oEvent.getSource().getBindingContext("session").getObject();
             if (oObj && oObj.codigo) {
                 this._model().setProperty("/extratoDados/codigoSelecionado", oObj.codigo);
                 this._navegarParaAba("extrato");
             }
-        },
-
-        onSelecionarInsumoExtrato: function () {
-            this.onCarregarExtratoSelecionado();
         },
 
         onCarregarExtratoSelecionado: function () {
@@ -444,51 +750,116 @@ sap.ui.define([
             }).catch(function (e) { MessageToast.show(e.message); });
         },
 
-        onCarregarSemGiro: function () {
+        // ==================== 7. SIMULAR E VER IMPACTO ====================
+        onCarregarSimulador: function () {
             var oModel = this._model();
-            var ate = oModel.getProperty("/semGiroDados/ate") || "";
-            var dono = oModel.getProperty("/semGiroDados/dono") || "";
-            window.PortalApp.obterSemGiro(ate, dono).then(function (r) {
-                oModel.setProperty("/semGiroDados/itens", (r && r.itens) || []);
-                if (r && r.ate && !ate) { oModel.setProperty("/semGiroDados/ate", r.ate); }
-                oModel.setProperty("/semGiroDados/resumo", {
-                    itens: (r && r.resumo && r.resumo.itens) || 0,
-                    valorFmt: window.PortalApp.fmtReais((r && r.resumo && r.resumo.valor) || 0)
+            var iid = oModel.getProperty("/importacaoId");
+            var cid = this._cid();
+            if (iid) {
+                window.PortalApp.obterSugestoesCarteira(iid).then(function (r) {
+                    oModel.setProperty("/simularDados/sugestoes", (r && r.sugestoes) || []);
+                }).catch(function () {});
+            }
+            if (cid && cid > 0) {
+                window.PortalApp.obterHistoricoCliente(cid).then(function (ls) {
+                    var arr = ls || [];
+                    oModel.setProperty("/simularDados/historicoImp", arr);
+                    if (arr.length >= 2) {
+                        oModel.setProperty("/simularDados/compPara", String(arr[0].id));
+                        oModel.setProperty("/simularDados/compDe", String(arr[1].id));
+                    }
+                }).catch(function () {});
+            }
+        },
+
+        onIniciarSimulacao: function () {
+            var that = this;
+            var cid = this._cid();
+            if (!cid || cid <= 0) { MessageBox.warning("Selecione um cliente específico para entrar no Modo Simulação."); return; }
+            window.PortalApp.iniciarSimulacao(cid).then(function () {
+                MessageToast.show("Modo Simulação ativado!");
+                that._carregarCarteiraAtual(cid);
+            }).catch(function (e) { MessageBox.error(e.message); });
+        },
+
+        onGravarSimulacao: function () {
+            var that = this;
+            var cid = this._cid();
+            window.PortalApp.gravarSimulacao(cid, { motivo: "Simulação aprovada no Portal UI5" }).then(function () {
+                MessageBox.success("Alterações da simulação gravadas oficialmente!");
+                that._carregarCarteiraAtual(cid);
+            }).catch(function (e) { MessageBox.error(e.message); });
+        },
+
+        onDescartarSimulacao: function () {
+            var that = this;
+            var cid = this._cid();
+            window.PortalApp.descartarSimulacao(cid).then(function () {
+                MessageToast.show("Simulação descartada.");
+                that._carregarCarteiraAtual(cid);
+            }).catch(function (e) { MessageBox.error(e.message); });
+        },
+
+        onAplicarSugestaoMotor: function (oEvent) {
+            var that = this;
+            var cid = this._cid();
+            if (!cid || cid <= 0) { MessageBox.warning("Selecione um cliente específico."); return; }
+            var oSug = oEvent.getSource().getBindingContext("session").getObject();
+            var acao = (oSug && oSug.acao) || {};
+            var p = Promise.resolve();
+            (acao.decisoes || []).forEach(function (d) {
+                p = p.then(function () {
+                    return window.PortalApp.salvarDecisaoPainel(cid, Object.assign({}, d, {
+                        motivo: "Sugestão automática do portal",
+                        confirma_renumerar: true
+                    }));
                 });
-            }).catch(function () {});
+            });
+            (acao.ajustes_pc || []).forEach(function (a) {
+                p = p.then(function () {
+                    return window.PortalApp.salvarAjustePC(cid, Object.assign({}, a, { observacao: "Sugestão do portal" }));
+                });
+            });
+            p.then(function () {
+                MessageToast.show("Sugestão aplicada com sucesso!");
+                that._carregarCarteiraAtual(cid);
+            }).catch(function (e) { MessageBox.error(e.message); });
         },
 
-        onExportarSemGiroExcel: function () {
-            var ate = this._model().getProperty("/semGiroDados/ate") || "";
-            window.PortalApp.baixarUrl("/api/sem-giro/excel?ate=" + encodeURIComponent(ate));
-        },
-
-        onBaixarDossieSemGiro: function () {
-            var ate = this._model().getProperty("/semGiroDados/ate") || "";
-            window.PortalApp.baixarUrl("/api/sem-giro/dossie?ate=" + encodeURIComponent(ate));
-        },
-
-        onCarregarInsumosLipson: function () {
+        onCompararImportacoes: function () {
             var oModel = this._model();
-            window.PortalApp.obterInsumosLipson().then(function (r) {
-                oModel.setProperty("/insumosLipsonDados/lipson", (r && r.lipson) || []);
-                oModel.setProperty("/insumosLipsonDados/fornecedores", (r && r.fornecedores) || []);
-            }).catch(function () {});
-            window.PortalApp.obterLipsonAnalise().then(function (an) {
-                oModel.setProperty("/insumosLipsonDados/sobras", (an && an.sobras) || []);
-            }).catch(function () {});
-            window.PortalApp.obterDesempenhoFornecedores().then(function (d) {
-                oModel.setProperty("/insumosLipsonDados/desempenho", (d && (d.fornecedores || d)) || []);
+            var cid = this._cid();
+            var deId = oModel.getProperty("/simularDados/compDe");
+            var paraId = oModel.getProperty("/simularDados/compPara");
+            if (!cid || cid <= 0 || !deId || !paraId) {
+                MessageToast.show("Selecione um cliente específico e duas cargas para comparar.");
+                return;
+            }
+            window.PortalApp.compararImportacoes(cid, deId, paraId).then(function (r) {
+                var res = ((r && r.resumo) || []).map(function (t) {
+                    return typeof t === "string" ? { texto: t } : t;
+                });
+                oModel.setProperty("/simularDados/comparacaoResumo", res);
+            }).catch(function (e) { MessageBox.error(e.message); });
+        },
+
+        // ==================== 8. VISÃO DO GESTOR ====================
+        onCarregarGestor: function () {
+            var oModel = this._model();
+            window.PortalApp.obterGestorResumo().then(function (r) {
+                oModel.setProperty("/gestorDados/clientes", (r && r.clientes) || []);
+                oModel.setProperty("/gestorDados/meses", (r && r.meses) || []);
             }).catch(function () {});
         },
 
-        onCarregarInsumosVencer: function () {
-            var oModel = this._model();
-            window.PortalApp.obterInsumosVencer().then(function (r) {
-                oModel.setProperty("/insumosVencerDados/itens", (r && r.itens) || []);
-                oModel.setProperty("/insumosVencerDados/dias", (r && r.dias) || 30);
-                oModel.setProperty("/insumosVencerDados/perdaTotalFmt", window.PortalApp.fmtReais((r && r.perda_total) || 0));
-            }).catch(function () {});
+        onAbrirClienteDoGestor: function (oEvent) {
+            var oCli = oEvent.getSource().getBindingContext("session").getObject();
+            if (oCli && oCli.id) {
+                localStorage.setItem("sps_cliente_id", String(oCli.id));
+                this._model().setProperty("/clienteSelecionado", String(oCli.id));
+                this._carregarCarteiraAtual(Number(oCli.id));
+                this._navegarParaAba("painel");
+            }
         },
 
         // ==================== SINCRONIZAÇÃO DIRETA SAP HANA ====================
@@ -503,7 +874,7 @@ sap.ui.define([
         onBuscarSap: function () {
             var that = this;
             var oModel = this._model();
-            MessageToast.show("Iniciando sincronização direta com o SAP HANA...");
+            MessageToast.show("Iniciando sincronização rápida em memória com o SAP HANA...");
             window.PortalApp.buscarSapAgora().then(function (res) {
                 if (res && res.progresso) {
                     oModel.setProperty("/sapProgresso", res.progresso);
@@ -544,7 +915,7 @@ sap.ui.define([
                         }
                     }
                 }).catch(function () {});
-            }, 1500);
+            }, 1000);
         },
 
         _posCargaConcluida: function () {

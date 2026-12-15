@@ -1,29 +1,26 @@
-# Portal de Materiais e Compras - SPS (SAP UI5 Bootstrap)
+# Portal Análise de Carteira — SPS (SAP UI5 Bootstrap)
 
-Portal reconstruído em **SAP UI5 (via bootstrap `sap_horizon`)**, mantendo todo o motor MRP (regras R1 a R8), consultas SQL diretas no SAP HANA (`hdbcli`) e autenticação/integração com a Service Layer do SAP Business One.
+Portal enxuto reconstruído em **SAP UI5 (via bootstrap `sap_horizon`)** focado exclusivamente no módulo de **Análise de Carteira** (primeira onda do projeto), preservando 100% do motor MRP em níveis (regras R1 a R8), leitura paralela em memória direto no **SAP HANA** (`hdbcli` — sem geração intermediária de Excel) e autenticação/gravação via **Service Layer** do SAP Business One.
 
-## Estrutura do Projeto
-- `backend/`: API FastAPI, motor MRP, autenticação automática via Service Layer, conector direto SAP HANA (`hdbcli`) e monitoramento de progresso (`%`) em tempo real (`/api/admin/sap/progresso`).
-- `frontend/`: Aplicação SAP UI5 Bootstrap (`index.html`, `manifest.json`, `Component.js`, `app.js`, `view/Main.view.xml`, `view/fragments/GrupoMateriais.fragment.xml` e Controllers), com toda a lógica centralizada em `app.js` (`window.PortalApp`).
-- `sap/consultas/`: Consultas SQL executadas diretamente no SAP HANA.
-- `.env`: Credenciais do SAP HANA (`DB_IP`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_SCHEMA`) e Service Layer (`SL_URL`, `SL_COMPANY_DB`, `SL_USER`, `SL_PASS`, `SL_VERIFY_SSL`).
+## Estrutura Enxuta do Projeto
+- `backend/`: API FastAPI enxuta e motor MRP (`app/motor/`), autenticação via Service Layer e conector HANA paralelo em memória (`sap_conector.py` + `_WbMemoria` em `carga_sap.py`).
+- `frontend/`: Aplicação SAP UI5 Bootstrap (`index.html`, `manifest.json`, `Component.js`, `app.js`, `view/Main.view.xml`, `view/fragments/GrupoAnalise.fragment.xml` e Controllers), com toda a lógica centralizada em `app.js` (`window.PortalApp`).
+- `sap/consultas/`: Apenas as **13 consultas SQL** essenciais do motor MRP da Análise de Carteira (`PEDIDOS`, `OP_POSICOES`, `OP_COMPONENTES`, `ESTRUTURA`, `COMPRAS`, `ITENS`, `LEAD_TIME`, `DEPOSITOS`, `ESTOQUE`, `EMPENHO`, `ITEM_DEPOSITO`, `CODIGO_CLIENTE`, `CLIENTES`).
+- `servico_node/`: Instalador de Serviço do Windows via Node.js (`node-windows`) na porta `8014`.
 
-## Abas do Portal (Materiais e compras)
-1. **Portal de Compras** (Faça Hoje / PCs atrasados para cobrar, Sugestões de compra, Carrinho, Pedidos gerados com PDF e Validação RFA)
-2. **Ações de compra** (decisões do comprador e marcação de ações feitas)
-3. **Estoque disponível** (projeção Livre na Data e Estoque por Lotes)
-4. **Insumos e Compras** (necessidade, disponível, PCs abertos, saldo final, comprar, pedir até e exportação Excel)
-5. **Pedidos de compra** (PCs da Carteira, Todos os PCs SAP, PCs com Excesso e Ajustes de PC)
-6. **Extrato do Insumo** (fila de consumo unidade a unidade com motivo da posição)
-7. **Estoque sem giro** (consulta por data de corte, exportação Excel e Dossiê)
-8. **Insumos da Lipson** (Estoque Lipson, Sobras e Desempenho de Fornecedores)
-9. **Insumos a vencer** (lotes próximos do vencimento e perda estimada)
+## Telas Implementadas (Aba Análise)
+1. **Painel de Pedidos** *(tela inicial principal)*:
+   - KPIs de Prazo clicáveis e KPIs de Valor em R$ (com IPI);
+   - Filtros por busca, cliente, pedido, mês de entrega e toggle *"Mostrar mais colunas (fila, datas e decisões)"*;
+   - Modal **`[+] Detalhes`** com explosão insumo a insumo do PA (`Consumo`, `Saldo antes → depois`, `Falta e como resolver`, `Insumo completo em`, `Situação`), mensagem pronta para o cliente com cópia em 1 clique e gravação de decisões (*Prioridade do cliente*, *Prioridade geral*, *Data manual*, *Situação do PA*, *Prazo de produção*, *Observação*);
+   - Modal **Mensagens por pedido**, modal **Mudar data do Pedido de Venda**, **Exportar para Excel** e **Relatório para o cliente (Excel)**.
+2. **Visão Geral** (KPIs, alertas, Resumo por Mês de Entrega e Insumos Críticos).
+3. **Resumo de Insumos por Mês** (mapa mensal por necessidade/entrega e falta/compra + Excel).
+4. **Insumos e Compras** (saldo disponível, PCs abertos, necessidade, saldo final, comprar, pedir até + Excel).
+5. **Pedidos de compra** (Todos da Carteira, PCs Atrasados e Simulação/Ajuste de recebimento de PC + Excel).
+6. **Extrato do Insumo** (balanço PA a PA na ordem de atendimento da fila).
+7. **Simular e ver impacto** (Modo Simulação Iniciar/Gravar/Descartar, Impacto das Prioridades, Sugestões Automáticas e Comparar Cargas).
+8. **Visão do Gestor** (consolidado de todos os clientes e meses).
 
-*(A sincronização direta com o SAP HANA e barra de progresso `%` ficam disponíveis direto no botão **Sincronizar SAP** no cabeçalho superior.)*
-
-## Como executar
-```powershell
-cd C:\SPS\Lipson\Portal_Vendas\PORTAL_UI5\backend
-python -m uvicorn app.main:app --host 0.0.0.0 --port 8014
-```
-Acesse no navegador: `http://localhost:8014`
+## Serviço do Windows
+Execute `servico_node\instalar_servico.bat` como Administrador para registrar/iniciar o serviço Windows, e acesse `http://localhost:8014`.

@@ -96,24 +96,6 @@ def _entrada_base(imp: db.Importacao, s, ops=None) -> Entrada:
         ign = set(e["ignorar"])
     else:
         ign = {r.codigo for r in s.scalars(select(db.Ignorar).where(db.Ignorar.cliente_id == cli.id))}
-    # WEB45 (decisão do Guilherme, 08/12): com o RFA na carga, o prazo do planejamento ('pedir até') é o da negociação
-    # que o portal sugere; o ajuste manual do planejador continua valendo por cima
-    if e.get("donos") and g.arquivo:
-        try:
-            from . import compra_inteligente as _ci, compras_dados as _cdd
-            _cd = _cdd.dados(g)
-            if _cd.get("tem_rfa"):
-                _gr = {c.nome: (c.grupo_economico or "") for c in s.scalars(select(db.Cliente))}
-                _erros_rfa = []
-                for _c, (_lt, _f) in _ci.lt_rfa_contas(_cd, e["geral"], e["donos"], _gr, g.data_base.isoformat(), erros=_erros_rfa).items():
-                    lt[_c] = _lt
-                if _erros_rfa:                  # WEB50: não fica mais em silêncio — vira falha da carga (aviso + Validação)
-                    FALHAS_CALCULO.setdefault(g.id, {})["Prazo do RFA de alguns insumos"] = (
-                        f"{len(_erros_rfa)} insumo(s) com cadastro do RFA que não deu para ler — usado o prazo da aba LEAD TIME: "
-                        + ", ".join(sorted(set(_erros_rfa))[:8]))
-        except Exception as _ex:                # RFA ilegível: fica o prazo da aba LEAD TIME — e avisa (WEB50)
-            FALHAS_CALCULO.setdefault(g.id, {})["Prazo do RFA (todos os insumos)"] = (
-                f"o RFA não pôde ser lido ({str(_ex)[:120] or type(_ex).__name__}) — usado o prazo da aba LEAD TIME")
     cc = dict(e.get("codigo_cliente") or {})   # código do insumo no cliente (aba LEAD TIME INSUMOS, v14+)
     # ajustes manuais do planejador (por cima da planilha)
     for cod, a in _ajustes_insumo(cids, s, ops).items():

@@ -8,7 +8,7 @@
             <FlexBox alignItems="Center" justifyContent="Center" height="100%" class="spsLoginWrap">
                 <VBox class="spsLoginCard" alignItems="Center" width="340px">
                     <Image src="img/logo_sps.svg" width="160px" class="sapUiSmallMarginBottom"/>
-                    <Text text="Portal de Compras" class="spsLoginTitulo"/>
+                    <Text text="Análise de Carteira" class="spsLoginTitulo"/>
                     <Input id="inpLogin" placeholder="Usuário" width="280px" submit="onLogin" class="spsLoginInput"/>
                     <Input id="inpSenha" type="Password" placeholder="Senha" width="280px" submit="onLogin" class="spsLoginInput"/>
                     <Text text="Entre com usuário e senha" class="spsLoginDica"/>
