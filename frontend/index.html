@@ -4,6 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>Análise de Carteira - Lipson</title>
     <style>
         html,
@@ -179,6 +182,21 @@
             color: #334155 !important;
         }
 
+        .spsPlanoCard {
+            background: #ffffff;
+            border: 1px solid #d9e0e6;
+            border-left: 4px solid #0070f2;
+            border-radius: 6px;
+            padding: 0.6rem 0.8rem !important;
+            margin-bottom: 0.5rem !important;
+        }
+
+        .spsPlanoCardVencido {
+            background: #fff5f5 !important;
+            border: 1px solid #fecaca !important;
+            border-left: 4px solid #aa0808 !important;
+        }
+
         .spsLoginPage .sapMPageEnableScrolling,
         .spsLoginPage section {
             background: #fafafa !important;
@@ -237,12 +255,35 @@
             font-size: 0.75rem;
         }
     </style>
+    <script src="app.js?v=20261216_3"></script>
+    <script>
+        (function () {
+            var BUILD = "20261216_3";
+            var origFetch = window.fetch;
+            if (origFetch) {
+                window.fetch = function (input, init) {
+                    if (typeof input === "string" && !/^https?:/i.test(input) && input.indexOf("/api/") !== 0 && /\.(xml|js|json)(\?|$)/i.test(input)) {
+                        var sep = input.indexOf("?") >= 0 ? "&" : "?";
+                        input = input + sep + "_v=" + BUILD;
+                    }
+                    return origFetch.call(this, input, init);
+                };
+            }
+            var origOpen = XMLHttpRequest.prototype.open;
+            XMLHttpRequest.prototype.open = function (method, url) {
+                if (typeof url === "string" && !/^https?:/i.test(url) && url.indexOf("/api/") !== 0 && /\.(xml|js|json)(\?|$)/i.test(url)) {
+                    var sep = url.indexOf("?") >= 0 ? "&" : "?";
+                    arguments[1] = url + sep + "_v=" + BUILD;
+                }
+                return origOpen.apply(this, arguments);
+            };
+        })();
+    </script>
     <script id="sap-ui-bootstrap" src="https://ui5.sap.com/resources/sap-ui-core.js" data-sap-ui-theme="sap_horizon"
         data-sap-ui-libs="sap.m,sap.tnt,sap.ui.layout,sap.f,sap.ui.core" data-sap-ui-compatVersion="edge"
         data-sap-ui-async="true" data-sap-ui-resourceroots='{"sps.portal": "./"}'
         data-sap-ui-oninit="module:sap/ui/core/ComponentSupport">
         </script>
-    <script src="app.js"></script>
 </head>
 
 <body class="sapUiBody sapUiSizeCompact" id="content">

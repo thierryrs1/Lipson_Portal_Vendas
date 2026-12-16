@@ -3,8 +3,8 @@
   "sap.app": {
     "id": "sps.portal",
     "type": "application",
-    "title": "Portal de Vendas & PCP - SPS",
-    "applicationVersion": { "version": "1.0.0" }
+    "title": "Análise de Carteira - Lipson",
+    "applicationVersion": { "version": "1.2.0" }
   },
   "sap.ui": {
     "technology": "UI5",

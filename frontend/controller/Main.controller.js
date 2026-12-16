@@ -806,15 +806,105 @@ sap.ui.define([
                 }).addStyleClass("sapUiSmallMarginBottom"));
             }
 
-            aItens.push(new Panel({
-                headerText: "O que fazer (plano mês a mês)",
+            // Resumo numérico rápido no topo do modal
+            aItens.push(new HBox({
+                wrap: "Wrap",
                 class: "sapUiSmallMarginBottom",
-                content: new TextArea({
-                    value: oIns.o_que_fazer || oIns._proximaAcao || "Nada a fazer — o insumo atende todos os PAs nas datas.",
-                    rows: 6,
-                    width: "100%",
-                    editable: false
-                })
+                items: [
+                    new ObjectStatus({ text: "Disponível: " + oIns._dispFmt + " " + (oIns.um || ""), state: "Information" }).addStyleClass("sapUiMediumMarginEnd"),
+                    new ObjectStatus({ text: "PCs Abertos: " + oIns._pcsFmt + " " + (oIns.um || ""), state: "Information" }).addStyleClass("sapUiMediumMarginEnd"),
+                    new ObjectStatus({ text: "Necessidade: " + oIns._necFmt + " " + (oIns.um || ""), state: "None" }).addStyleClass("sapUiMediumMarginEnd"),
+                    new ObjectStatus({ text: "Saldo Final: " + oIns._saldoFmt + " " + (oIns.um || ""), state: Number(oIns.saldo_final) < 0 ? "Error" : "Success" }).addStyleClass("sapUiMediumMarginEnd"),
+                    new ObjectStatus({ text: "Situação: " + (oIns._sitTela || oIns.situacao), state: oIns._state })
+                ]
+            }));
+
+            // Renderiza cards mês a mês a partir de oIns.plano.passos (igual ao PlanoInsumo.tsx)
+            var oPlano = oIns.plano;
+            var aPlanoCards = [];
+            if (oPlano && Array.isArray(oPlano.passos) && oPlano.passos.length > 0) {
+                var r = oPlano.resumo || {};
+                var aSelosResumo = [];
+                if (Number(r.antecipar) > 0) {
+                    aSelosResumo.push(new ObjectStatus({
+                        text: "Antecipar " + window.PortalApp.fmtNum(r.antecipar) + " " + (oIns.um || "") + " (" + (r.pedidos_antecipar || 0) + " PC)",
+                        state: "Warning",
+                        icon: "sap-icon://history"
+                    }).addStyleClass("sapUiMediumMarginEnd"));
+                }
+                if (Number(r.comprar) > 0) {
+                    var sHoje = Number(r.comprar_hoje) > 0
+                        ? (Number(r.comprar_hoje) < Number(r.comprar) - 0.0001
+                            ? " · " + window.PortalApp.fmtNum(r.comprar_hoje) + " pedir hoje"
+                            : " · pedir hoje")
+                        : "";
+                    aSelosResumo.push(new ObjectStatus({
+                        text: (oIns._clienteEnvia ? "Cobrar envio de " : "Comprar ") + window.PortalApp.fmtNum(r.comprar) + " " + (oIns.um || "") + sHoje,
+                        state: "Error",
+                        icon: "sap-icon://cart"
+                    }).addStyleClass("sapUiMediumMarginEnd"));
+                }
+                if (aSelosResumo.length > 0) {
+                    aPlanoCards.push(new HBox({ wrap: "Wrap", class: "sapUiTinyMarginBottom", items: aSelosResumo }));
+                }
+
+                oPlano.passos.forEach(function (x) {
+                    var sCab = (x.vencido ? "JÁ VENCIDO" : (x.rotulo || x.mes)) + " — ";
+                    if (Number(x.receber) > 0.0001) {
+                        sCab += "receber " + window.PortalApp.fmtNum(x.receber) + " " + (oIns.um || "") + " "
+                            + (x.vencido ? "o quanto antes" : (x.ate_e_hoje ? "até HOJE (" + window.PortalApp.fmtData(x.ate) + ")" : "até " + window.PortalApp.fmtData(x.ate) + " (1ª falta do mês)"));
+                    } else {
+                        sCab += "coberto por PC que já devia ter chegado ou chega hoje";
+                    }
+
+                    var aAcoesMes = [new Text({ text: sCab }).addStyleClass("spsBoldText sapUiTinyMarginBottom")];
+                    if (x.vencido && x.de) {
+                        var sFaixa = x.de === x.ate_original
+                            ? ("Necessidade de " + window.PortalApp.fmtData(x.de) + " — já passou")
+                            : ("Necessidades de " + window.PortalApp.fmtData(x.de) + " a " + window.PortalApp.fmtData(x.ate_original) + " — já passaram");
+                        aAcoesMes.push(new Text({ text: sFaixa }).addStyleClass("spsSubText sapUiTinyMarginBottom"));
+                    }
+
+                    (x.cobrar || []).forEach(function (cb) {
+                        var sCob = cb.hoje
+                            ? ("• Confirmar recebimento do PC " + cb.numero + ": " + window.PortalApp.fmtNum(cb.quantidade) + " " + (oIns.um || "") + " chegam hoje")
+                            : ("• Cobrar PC " + cb.numero + ": " + window.PortalApp.fmtNum(cb.quantidade) + " " + (oIns.um || "") + " atrasados (eram para " + window.PortalApp.fmtData(cb.data) + ")");
+                        aAcoesMes.push(new ObjectStatus({ text: sCob, state: cb.hoje ? "Success" : "Warning" }));
+                    });
+
+                    (x.antecipar || []).forEach(function (an) {
+                        var sAnt = "• Antecipar " + window.PortalApp.fmtNum(an.antecipar) + " " + (oIns.um || "") + " do PC " + an.numero
+                            + " (chegada atual: " + window.PortalApp.fmtData(an.chegada) + ")";
+                        aAcoesMes.push(new ObjectStatus({ text: sAnt, state: "Warning" }));
+                    });
+
+                    if (x.comprar) {
+                        var c = x.comprar;
+                        var sVerbo = oIns._clienteEnvia ? "Cobrar envio de " : "Comprar ";
+                        var sComp = c.lead_time === null || c.lead_time === undefined
+                            ? ("• " + sVerbo + window.PortalApp.fmtNum(c.quantidade) + " " + (oIns.um || "") + " — sem lead time cadastrado")
+                            : (c.urgente
+                                ? ("• " + sVerbo + window.PortalApp.fmtNum(c.quantidade) + " " + (oIns.um || "") + " HOJE (URGENTE) · LT " + c.lead_time + "d · chega " + window.PortalApp.fmtData(c.chega_se_pedir_hoje))
+                                : ("• " + sVerbo + window.PortalApp.fmtNum(c.quantidade) + " " + (oIns.um || "") + " · pedir até " + window.PortalApp.fmtData(c.pedir_ate) + " (LT " + c.lead_time + "d)"));
+                        aAcoesMes.push(new ObjectStatus({ text: sComp, state: "Error" }));
+                    }
+
+                    var oCard = new VBox({ items: aAcoesMes }).addStyleClass("spsPlanoCard");
+                    if (x.vencido) {
+                        oCard.addStyleClass("spsPlanoCardVencido");
+                    }
+                    aPlanoCards.push(oCard);
+                });
+            } else {
+                aPlanoCards.push(new Text({
+                    text: oIns.o_que_fazer || oIns._proximaAcao || "Nada a fazer — o insumo atende todos os PAs nas datas."
+                }).addStyleClass("spsTextSmall"));
+            }
+
+            aItens.push(new Panel({
+                headerText: "Plano de ação mês a mês",
+                class: "sapUiSmallMarginBottom",
+                content: new VBox({ items: aPlanoCards })
             }));
 
             if (oIns.pas_com_falta) {
