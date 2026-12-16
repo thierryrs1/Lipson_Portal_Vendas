@@ -79,6 +79,71 @@ window.PortalApp = (function () {
         return partes[partes.length - 1] || String(s);
     }
 
+    function separarCodigoDeposito(cod) {
+        var s = String(cod || "");
+        var idx = s.indexOf("@");
+        if (idx >= 0) {
+            return { item: s.slice(0, idx), deposito: s.slice(idx + 1) };
+        }
+        return { item: s || "—", deposito: "—" };
+    }
+
+    function codItem(cod) {
+        return separarCodigoDeposito(cod).item;
+    }
+
+    function codDeposito(cod) {
+        return separarCodigoDeposito(cod).deposito;
+    }
+
+    function descLimpa(d) {
+        return String(d || "").replace(/\s*\[estoque [^\]]*\]/gi, "").replace(/^\[[^\]]*\]\s*/, "");
+    }
+
+    function clienteEnvia(i) {
+        var dono = String((i && i.dono) || "").toUpperCase();
+        var cod = String((i && i.codigo) || "");
+        return !!dono && dono !== "LIPSON" && /@[A-Z0-9]+-3\d$/i.test(cod);
+    }
+
+    function situacaoInsumoTela(i) {
+        var sit = String((i && i.situacao) || "");
+        if (clienteEnvia(i) && sit.indexOf("COMPRAR") >= 0) {
+            return sit.replace(/COMPRAR/g, "CLIENTE ENVIAR");
+        }
+        return sit;
+    }
+
+    function proximaAcaoInsumo(i) {
+        var t = String((i && i.proxima_acao) || "").trim();
+        if (!t) {
+            var oqf = String((i && i.o_que_fazer) || "").trim();
+            t = oqf ? oqf.split("\n")[0] : "";
+        }
+        if (clienteEnvia(i) && t) {
+            t = t.replace(/\bcomprar\b/i, "cobrar do cliente o envio de").replace(/\bComprar\b/, "Cobrar do cliente o envio de");
+        }
+        return t || "—";
+    }
+
+    function calcularKpisInsumos(lista, verIgnorados, filtroDono) {
+        var base = (lista || []).filter(function (i) {
+            if (i.descricao === "sem necessidade de compra") { return false; }
+            if (!verIgnorados && i.ignorado) { return false; }
+            if (filtroDono && i.dono !== filtroDono) { return false; }
+            return true;
+        });
+        return {
+            todos: base.length,
+            falta: base.filter(function (i) { return Number(i.falta_nas_datas) < 0; }).length,
+            comprar: base.filter(function (i) { return String(i.situacao || "").indexOf("COMPRAR") >= 0 && !clienteEnvia(i); }).length,
+            enviar: base.filter(function (i) { return String(i.situacao || "").indexOf("COMPRAR") >= 0 && clienteEnvia(i); }).length,
+            antecipar: base.filter(function (i) { return String(i.situacao || "").indexOf("ANTECIPAR") >= 0; }).length,
+            urgente: base.filter(function (i) { return String(i.situacao || "").indexOf("URGENTE") >= 0; }).length,
+            excesso: base.filter(function (i) { return !!i.alerta_excesso; }).length
+        };
+    }
+
     function rotMes(m) {
         if (!m || m === "sem data") { return "sem data"; }
         var idx = Number(String(m).slice(5, 7)) - 1;
@@ -183,6 +248,8 @@ window.PortalApp = (function () {
                 opcoesFiltroPainel: { clientes: [], pedidos: [], meses: [] },
                 insumos: [],
                 insumosFiltrados: [],
+                kpisInsumos: { todos: 0, falta: 0, comprar: 0, enviar: 0, antecipar: 0, urgente: 0, excesso: 0 },
+                opcoesDonoInsumos: [{ key: "", text: "Todos os donos do estoque" }],
                 pedidosCarteira: [],
                 pedidosAtrasados: [],
                 pendentes: [],
@@ -234,7 +301,11 @@ window.PortalApp = (function () {
                     if (Number(ins.comprar) > 0) { acoes.push("comprar " + fmtNum(ins.comprar)); }
                     como = acoes.join(" · ");
                 }
+                var sepIns = separarCodigoDeposito(ins.codigo);
                 return Object.assign({}, ins, {
+                    _codItem: sepIns.item,
+                    _deposito: sepIns.deposito,
+                    _descLimpa: descLimpa(ins.descricao),
                     _consumoFmt: fmtNum(ins.necessidade) + " " + (ins.um || ""),
                     _saldoAntesDepois: fmtNum(ins.saldo_antes) + " → " + fmtNum(ins.saldo_apos),
                     _comoResolver: como,
@@ -301,21 +372,62 @@ window.PortalApp = (function () {
             meses: [{ key: "", text: "Todos os meses" }].concat(Object.keys(setMeses).sort().map(function (m) { return { key: m, text: rotMes(m) }; }))
         };
 
+        var dtBaseIso = (dados.importacao && dados.importacao.data_base) ? String(dados.importacao.data_base).slice(0, 10) : "";
+        var setDonos = {};
         var insumos = (dados.insumos || []).map(function (i) {
+            if (i.dono) { setDonos[i.dono] = true; }
+            var sep = separarCodigoDeposito(i.codigo);
+            var sitTela = situacaoInsumoTela(i);
+            var bPedirVencido = !!(i.pedir_ate && dtBaseIso && String(i.pedir_ate).slice(0, 10) < dtBaseIso);
+            var bClienteEnvia = clienteEnvia(i);
+            var sobraNum = Number(i.sobra || 0);
+            var sobraBadge = i.alerta_excesso ? (i.alerta_grave ? "EXCESSO" : "SOBRA") : "";
+            var sobraState = i.alerta_excesso ? (i.alerta_grave ? "Error" : "Warning") : "None";
+            var sobraDetalhe = i.alerta_excesso ? ("+" + fmtNum(sobraNum) + " " + (i.um || "")) : "—";
+            var ltTexto = (i.lead_time === null || i.lead_time === undefined) ? "sem LT" : (i.lead_time + "d");
             return Object.assign({}, i, {
+                _codItem: sep.item,
+                _deposito: sep.deposito,
+                _descLimpa: descLimpa(i.descricao),
+                _sitTela: sitTela,
+                _proximaAcao: proximaAcaoInsumo(i),
+                _clienteEnvia: bClienteEnvia,
+                _pedirVencido: bPedirVencido,
+                _sobraBadge: sobraBadge,
+                _sobraState: sobraState,
+                _sobraDetalhe: sobraDetalhe,
+                _ltTexto: ltTexto,
+                _semLT: (i.lead_time === null || i.lead_time === undefined),
+                _faltaFmt: Number(i.falta_nas_datas) ? fmtNum(i.falta_nas_datas) : "—",
                 _dispFmt: fmtNum(i.disponivel),
                 _pcsFmt: fmtNum(i.pedidos_abertos),
                 _necFmt: fmtNum(i.necessidade_total),
                 _saldoFmt: fmtNum(i.saldo_final),
-                _comprarFmt: fmtNum(i.comprar_total),
+                _comprarFmt: Number(i.comprar_total) > 0 ? fmtNum(i.comprar_total) : "—",
                 _precisaFmt: fmtData(i.precisa_ate),
                 _pedirFmt: fmtData(i.pedir_ate),
-                _state: estadoSituacao(i.situacao)
+                _state: estadoSituacao(sitTela)
             });
         });
 
+        var donosOrdenados = Object.keys(setDonos).sort(function (a, b) {
+            if (a === "LIPSON") { return -1; }
+            if (b === "LIPSON") { return 1; }
+            return a.localeCompare(b);
+        });
+        var opcoesDonoInsumos = [{ key: "", text: "Todos os donos do estoque" }].concat(
+            donosOrdenados.map(function (d) {
+                return { key: d, text: d === "LIPSON" ? "LIPSON (estoque Lipson)" : d };
+            })
+        );
+        var kpisInsumos = calcularKpisInsumos(insumos, false, "");
+
         var mapPc = function (pc) {
+            var sepPc = separarCodigoDeposito(pc.codigo);
             return Object.assign({}, pc, {
+                _codItem: sepPc.item,
+                _deposito: sepPc.deposito,
+                _descLimpa: descLimpa(pc.descricao),
                 _dataFmt: fmtData(pc.data),
                 _dataOrigFmt: fmtData(pc.data_original),
                 _qtdFmt: fmtNum(pc.quantidade),
@@ -414,6 +526,8 @@ window.PortalApp = (function () {
             opcoesFiltroPainel: opcoesFiltroPainel,
             insumos: insumos,
             insumosFiltrados: insumos,
+            kpisInsumos: kpisInsumos,
+            opcoesDonoInsumos: opcoesDonoInsumos,
             pedidosCarteira: pedidosTodos,
             pedidosAtrasados: pedidosAtrasados,
             pendentes: pendentesFmt,
@@ -488,8 +602,9 @@ window.PortalApp = (function () {
             // Insumos, Pedidos de Compra e Extrato
             insumos: [],
             insumosFiltrados: [],
-            filtroInsumosBusca: "",
-            filtroInsumosSoFalta: false,
+            kpisInsumos: { todos: 0, falta: 0, comprar: 0, enviar: 0, antecipar: 0, urgente: 0, excesso: 0 },
+            opcoesDonoInsumos: [{ key: "", text: "Todos os donos do estoque" }],
+            filtroInsumos: { busca: "", grupo: "todos", dono: "", verIgnorados: false, verMaisColunas: false },
             pedidosCarteira: [],
             pedidosAtrasados: [],
             ajustesPC: [],
@@ -525,6 +640,12 @@ window.PortalApp = (function () {
         fmtReais: fmtReais,
         fmtReaisCurto: fmtReaisCurto,
         pedCurto: pedCurto,
+        codItem: codItem,
+        codDeposito: codDeposito,
+        separarCodigoDeposito: separarCodigoDeposito,
+        descLimpa: descLimpa,
+        clienteEnvia: clienteEnvia,
+        calcularKpisInsumos: calcularKpisInsumos,
         rotMes: rotMes,
         estadoSituacao: estadoSituacao,
         rotuloPerfil: function (p) { return PERFIS_ROTULO[p] || p || ""; },

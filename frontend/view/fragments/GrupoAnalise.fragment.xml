@@ -290,24 +290,26 @@
 
                 <Panel headerText="Insumos mais críticos com falta (clique para ver o Extrato do Insumo)">
                     <content>
-                        <Table items="{session>/visaoGeral/criticos}" noDataText="Nenhum insumo com falta nas datas!">
+                        <Table items="{session>/visaoGeral/criticos}" sticky="ColumnHeaders" noDataText="Nenhum insumo com falta nas datas!">
                             <columns>
-                                <Column width="160px"><Text text="Insumo"/></Column>
+                                <Column width="120px"><Text text="Código"/></Column>
+                                <Column width="95px"><Text text="Depósito"/></Column>
                                 <Column><Text text="Descrição"/></Column>
                                 <Column width="120px" hAlign="End"><Text text="Falta nas datas"/></Column>
                                 <Column width="110px" hAlign="End"><Text text="Comprar"/></Column>
-                                <Column width="105px"><Text text="Pedir até"/></Column>
+                                <Column width="100px" hAlign="Center"><Text text="Pedir até"/></Column>
                                 <Column width="175px"><Text text="Situação"/></Column>
                             </columns>
                             <items>
-                                <ColumnListItem type="Active" press="onAbrirExtratoDeItem">
+                                <ColumnListItem type="Active" vAlign="Middle" press="onAbrirExtratoDeItem">
                                     <cells>
-                                        <ObjectIdentifier title="{session>codigo}"/>
-                                        <Text text="{session>descricao}"/>
-                                        <ObjectNumber number="{path: 'session>falta_nas_datas', formatter: 'window.PortalApp.fmtNum'}" unit="{session>um}" state="Error"/>
-                                        <ObjectNumber number="{path: 'session>comprar_total', formatter: 'window.PortalApp.fmtNum'}" unit="{session>um}"/>
-                                        <Text text="{session>_pedirFmt}"/>
-                                        <ObjectStatus text="{session>situacao}" state="{session>_state}"/>
+                                        <Text text="{session>_codItem}" class="spsMono"/>
+                                        <Text text="{session>_deposito}" class="spsDepBadge"/>
+                                        <Text text="{session>_descLimpa}" class="spsTextSmall"/>
+                                        <Text text="{session>_faltaFmt} {session>um}" class="spsNumRed"/>
+                                        <Text text="{session>_comprarFmt}" class="spsNumRed"/>
+                                        <Text text="{session>_pedirFmt}" class="spsNumText"/>
+                                        <ObjectStatus text="{session>_sitTela}" state="{session>_state}"/>
                                     </cells>
                                 </ColumnListItem>
                             </items>
@@ -336,11 +338,12 @@
         <content>
             <VBox class="sapUiSmallMargin">
                 <MessageStrip text="Meses da carteira: {session>/resumoMensalDados/mesesTexto}" type="Information" showIcon="true" class="sapUiSmallMarginBottom"/>
-                <Table items="{session>/resumoMensalDados/linhas}" noDataText="Sem dados mensais para esta carteira." growing="true" growingThreshold="50">
+                <Table items="{session>/resumoMensalDados/linhas}" sticky="ColumnHeaders" noDataText="Sem dados mensais para esta carteira." growing="true" growingThreshold="50">
                     <columns>
-                        <Column width="155px"><Text text="Insumo"/></Column>
+                        <Column width="120px"><Text text="Código"/></Column>
+                        <Column width="95px"><Text text="Depósito"/></Column>
                         <Column width="230px"><Text text="Descrição"/></Column>
-                        <Column width="55px"><Text text="UM"/></Column>
+                        <Column width="50px" hAlign="Center"><Text text="UM"/></Column>
                         <Column width="95px" hAlign="End"><Text text="Disponível"/></Column>
                         <Column width="95px" hAlign="End"><Text text="PCs"/></Column>
                         <Column width="105px" hAlign="End"><Text text="Necessidade"/></Column>
@@ -348,16 +351,17 @@
                         <Column><Text text="Valores mês a mês"/></Column>
                     </columns>
                     <items>
-                        <ColumnListItem type="Active" press="onAbrirExtratoDeItem">
+                        <ColumnListItem type="Active" vAlign="Middle" press="onAbrirExtratoDeItem">
                             <cells>
-                                <ObjectIdentifier title="{session>codigo}"/>
-                                <Text text="{session>descricao}"/>
-                                <Text text="{session>um}"/>
-                                <ObjectNumber number="{path: 'session>disponivel', formatter: 'window.PortalApp.fmtNum'}"/>
-                                <ObjectNumber number="{path: 'session>pedidos', formatter: 'window.PortalApp.fmtNum'}"/>
-                                <ObjectNumber number="{path: 'session>necessidade_total', formatter: 'window.PortalApp.fmtNum'}"/>
-                                <ObjectNumber number="{path: 'session>comprar_total', formatter: 'window.PortalApp.fmtNum'}" state="{= (${session>comprar_total} || 0) > 0 ? 'Error' : 'Success' }"/>
-                                <Text text="{session>_mesesResumo}"/>
+                                <Text text="{session>_codItem}" class="spsMono"/>
+                                <Text text="{session>_deposito}" class="spsDepBadge"/>
+                                <Text text="{session>_descLimpa}" class="spsTextSmall"/>
+                                <Text text="{session>um}" class="spsSubText"/>
+                                <Text text="{path: 'session>disponivel', formatter: 'window.PortalApp.fmtNum'}" class="spsNumText"/>
+                                <Text text="{path: 'session>pedidos', formatter: 'window.PortalApp.fmtNum'}" class="spsNumText"/>
+                                <Text text="{path: 'session>necessidade_total', formatter: 'window.PortalApp.fmtNum'}" class="spsNumText"/>
+                                <Text text="{path: 'session>comprar_total', formatter: 'window.PortalApp.fmtNum'}" class="{= (${session>comprar_total} || 0) > 0 ? 'spsNumRed' : 'spsNumGreen' }"/>
+                                <Text text="{session>_mesesResumo}" class="spsTextSmall"/>
                             </cells>
                         </ColumnListItem>
                     </items>
@@ -369,45 +373,116 @@
     <!-- 4. INSUMOS E COMPRAS -->
     <Page id="page_insumos" title="Insumos e Compras">
         <headerContent>
-            <Button text="Exportar Excel" icon="sap-icon://excel-attachment" press="onExportarInsumosExcel"/>
+            <Button text="Exportar para Excel" icon="sap-icon://excel-attachment" press="onExportarInsumosExcel"/>
         </headerContent>
         <content>
             <VBox class="sapUiSmallMargin">
-                <Toolbar class="sapUiTinyMarginBottom">
-                    <SearchField width="320px" value="{session>/filtroInsumosBusca}" placeholder="Buscar código, descrição ou dono..." liveChange="onFiltrarInsumos" search="onFiltrarInsumos"/>
-                    <CheckBox text="Só insumos com falta" selected="{session>/filtroInsumosSoFalta}" select="onFiltrarInsumos"/>
+                <Text text="O que antecipar e o que comprar — uma linha por insumo, maior falta no topo. Clique em qualquer linha para abrir o plano completo mês a mês." class="spsSubText sapUiTinyMarginBottom"/>
+
+                <!-- 7 KPIs clicáveis de filtro (iguais à tela de referência Insumos.tsx) -->
+                <HBox class="spsKpiGrid7 sapUiSmallMarginBottom">
+                    <VBox id="kpiInsTodos" class="spsKpiCard spsKpiClick spsKpiAtivo">
+                        <Text text="Insumos controlados" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpisInsumos/todos}" class="spsKpiValor spsValAzul"/>
+                        <Text text="insumos na carteira" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox id="kpiInsFalta" class="spsKpiCard spsKpiClick">
+                        <Text text="Com falta" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpisInsumos/falta}" class="spsKpiValor spsValVermelho"/>
+                        <Text text="falta nas datas" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox id="kpiInsComprar" class="spsKpiCard spsKpiClick">
+                        <Text text="Precisa comprar" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpisInsumos/comprar}" class="spsKpiValor spsValVermelho"/>
+                        <Text text="compra Lipson" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox id="kpiInsEnviar" class="spsKpiCard spsKpiClick">
+                        <Text text="Cliente enviar" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpisInsumos/enviar}" class="spsKpiValor spsValAmbar"/>
+                        <Text text="industrialização (-3x)" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox id="kpiInsAntecipar" class="spsKpiCard spsKpiClick">
+                        <Text text="Precisa antecipar" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpisInsumos/antecipar}" class="spsKpiValor spsValAmbar"/>
+                        <Text text="PC chega tarde" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox id="kpiInsUrgente" class="spsKpiCard spsKpiClick">
+                        <Text text="Urgentes" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpisInsumos/urgente}" class="spsKpiValor spsValRoxo"/>
+                        <Text text="pedir até já passou" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox id="kpiInsExcesso" class="spsKpiCard spsKpiClick">
+                        <Text text="Alerta de excesso" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpisInsumos/excesso}" class="spsKpiValor spsValAmbar"/>
+                        <Text text="sobra ou excesso PC" class="spsKpiSub"/>
+                    </VBox>
+                </HBox>
+
+                <!-- Barra de filtros da aba Insumos e Compras -->
+                <OverflowToolbar class="sapUiTinyMarginBottom">
+                    <SearchField width="280px" value="{session>/filtroInsumos/busca}" placeholder="Buscar código, depósito, descrição, situação..." liveChange="onFiltrarInsumos" search="onFiltrarInsumos"/>
+                    <Select selectedKey="{session>/filtroInsumos/dono}" items="{session>/opcoesDonoInsumos}" change="onFiltrarInsumos" width="200px">
+                        <core:Item key="{session>key}" text="{session>text}"/>
+                    </Select>
+                    <CheckBox text="Mostrar não controlados" selected="{session>/filtroInsumos/verIgnorados}" select="onFiltrarInsumos"/>
+                    <CheckBox text="Mostrar estoque e saldos detalhados" selected="{session>/filtroInsumos/verMaisColunas}"/>
+                    <Button text="Limpar filtros" icon="sap-icon://clear-filter" press="onLimparFiltrosInsumos"/>
                     <ToolbarSpacer/>
                     <ObjectStatus text="{= (${session>/insumosFiltrados} || []).length + ' insumo(s)' }" state="Information"/>
-                </Toolbar>
+                </OverflowToolbar>
 
-                <Table items="{session>/insumosFiltrados}" noDataText="Nenhum insumo carregado." growing="true" growingThreshold="50">
+                <Table id="tblInsumosCompras" items="{session>/insumosFiltrados}" sticky="ColumnHeaders" noDataText="Nenhum insumo encontrado para os filtros selecionados." growing="true" growingThreshold="50">
                     <columns>
-                        <Column width="155px"><Text text="Código"/></Column>
+                        <Column width="115px"><Text text="Código"/></Column>
+                        <Column width="92px"><Text text="Depósito"/></Column>
                         <Column width="220px"><Text text="Descrição"/></Column>
-                        <Column width="55px"><Text text="UM"/></Column>
-                        <Column width="95px" hAlign="End"><Text text="Disponível"/></Column>
-                        <Column width="95px" hAlign="End"><Text text="PCs Abertos"/></Column>
-                        <Column width="100px" hAlign="End"><Text text="Necessidade"/></Column>
-                        <Column width="95px" hAlign="End"><Text text="Saldo Final"/></Column>
-                        <Column width="95px" hAlign="End"><Text text="Comprar"/></Column>
-                        <Column width="95px"><Text text="Pedir Até"/></Column>
+                        <Column width="85px"><Text text="Dono"/></Column>
                         <Column width="165px"><Text text="Situação"/></Column>
-                        <Column><Text text="Plano / O que fazer"/></Column>
+                        <Column><Text text="Próxima ação"/></Column>
+                        <Column width="100px" hAlign="End"><Text text="Falta datas"/></Column>
+                        <Column width="100px" hAlign="End"><Text text="Comprar"/></Column>
+                        <Column width="98px" hAlign="Center"><Text text="Pedir até"/></Column>
+                        <Column width="92px" hAlign="Center" visible="{session>/filtroInsumos/verMaisColunas}"><Text text="1ª falta"/></Column>
+                        <Column width="62px" hAlign="End" visible="{session>/filtroInsumos/verMaisColunas}"><Text text="LT"/></Column>
+                        <Column width="95px" hAlign="End"><Text text="Saldo final"/></Column>
+                        <Column width="95px" hAlign="End" visible="{session>/filtroInsumos/verMaisColunas}"><Text text="Disponível"/></Column>
+                        <Column width="95px" hAlign="End" visible="{session>/filtroInsumos/verMaisColunas}"><Text text="PCs abertos"/></Column>
+                        <Column width="98px" hAlign="End" visible="{session>/filtroInsumos/verMaisColunas}"><Text text="Necessidade"/></Column>
+                        <Column width="46px" hAlign="Center"><Text text="UM"/></Column>
+                        <Column width="125px" hAlign="End"><Text text="Ações"/></Column>
                     </columns>
                     <items>
-                        <ColumnListItem type="Active" press="onAbrirExtratoDeItem">
+                        <ColumnListItem type="Active" vAlign="Middle" press="onAbrirDetalheInsumo">
                             <cells>
-                                <ObjectIdentifier title="{session>codigo}" text="{session>dono}"/>
-                                <Text text="{session>descricao}"/>
-                                <Text text="{session>um}"/>
-                                <Text text="{session>_dispFmt}"/>
-                                <Text text="{session>_pcsFmt}"/>
-                                <Text text="{session>_necFmt}"/>
-                                <ObjectNumber number="{path: 'session>saldo_final', formatter: 'window.PortalApp.fmtNum'}" state="{= (${session>saldo_final} || 0) &lt; 0 ? 'Error' : 'Success' }"/>
-                                <ObjectNumber number="{path: 'session>comprar_total', formatter: 'window.PortalApp.fmtNum'}" state="{= (${session>comprar_total} || 0) > 0 ? 'Error' : 'None' }"/>
-                                <Text text="{session>_pedirFmt}"/>
-                                <ObjectStatus text="{session>situacao}" state="{session>_state}"/>
-                                <Text text="{session>o_que_fazer}"/>
+                                <VBox>
+                                    <Text text="{session>_codItem}" class="spsMono"/>
+                                    <Text visible="{= !!${session>codigo_cliente} }" text="cli: {session>codigo_cliente}" class="spsSubText"/>
+                                </VBox>
+                                <Text text="{session>_deposito}" class="spsDepBadge"/>
+                                <Text text="{session>_descLimpa}" class="spsTextSmall" maxLines="2"/>
+                                <Text text="{= ${session>dono} || '—' }" class="spsSubText"/>
+                                <VBox>
+                                    <ObjectStatus text="{session>_sitTela}" state="{session>_state}"/>
+                                    <ObjectStatus visible="{= !!${session>_sobraBadge} }" text="{session>_sobraBadge}: {session>_sobraDetalhe}" state="{session>_sobraState}"/>
+                                </VBox>
+                                <Text text="{session>_proximaAcao}" class="spsTextSmall" maxLines="2" tooltip="{session>o_que_fazer}"/>
+                                <Text text="{session>_faltaFmt}" class="{= (${session>falta_nas_datas} || 0) &lt; 0 ? 'spsNumRed' : 'spsSubText' }"/>
+                                <Text text="{session>_comprarFmt}" class="{= (${session>comprar_total} || 0) > 0 ? 'spsNumRed' : 'spsSubText' }"/>
+                                <VBox alignItems="Center">
+                                    <Text text="{session>_pedirFmt}" class="{= ${session>_pedirVencido} ? 'spsNumRed' : 'spsNumText' }"/>
+                                    <Text visible="{session>_pedirVencido}" text="pedir hoje" class="spsSubText"/>
+                                </VBox>
+                                <Text text="{session>_precisaFmt}" class="spsNumText"/>
+                                <Text text="{session>_ltTexto}" class="{= ${session>_semLT} ? 'spsNumRed' : 'spsSubText' }"/>
+                                <Text text="{session>_saldoFmt}" class="{= (${session>saldo_final} || 0) &lt; 0 ? 'spsNumRed' : 'spsNumGreen' }"/>
+                                <Text text="{session>_dispFmt}" class="spsNumText"/>
+                                <Text text="{session>_pcsFmt}" class="spsNumText"/>
+                                <Text text="{session>_necFmt}" class="spsNumText"/>
+                                <Text text="{session>um}" class="spsSubText"/>
+                                <HBox justifyContent="End" alignItems="Center">
+                                    <Button text="Plano" icon="sap-icon://detail-view" type="Default" tooltip="Ver plano mês a mês, PAs com falta e PCs" press="onAbrirDetalheInsumo" class="sapUiTinyMarginEnd"/>
+                                    <Button icon="sap-icon://list" type="Transparent" tooltip="Abrir Extrato do Insumo" press="onAbrirExtratoDeItem"/>
+                                </HBox>
                             </cells>
                         </ColumnListItem>
                     </items>
@@ -426,25 +501,27 @@
                 <IconTabBar expandable="false" headerMode="Inline">
                     <items>
                         <IconTabFilter text="Todos da Carteira" count="{= (${session>/pedidosCarteira} || []).length }" icon="sap-icon://shipping-status">
-                            <Table items="{session>/pedidosCarteira}" noDataText="Nenhum pedido de compra nesta carteira." growing="true" growingThreshold="50">
+                            <Table items="{session>/pedidosCarteira}" sticky="ColumnHeaders" noDataText="Nenhum pedido de compra nesta carteira." growing="true" growingThreshold="50">
                                 <columns>
-                                    <Column width="110px"><Text text="Nº PC"/></Column>
-                                    <Column width="155px"><Text text="Insumo"/></Column>
+                                    <Column width="100px"><Text text="Nº PC"/></Column>
+                                    <Column width="120px"><Text text="Código Item"/></Column>
+                                    <Column width="95px"><Text text="Depósito"/></Column>
                                     <Column><Text text="Descrição"/></Column>
-                                    <Column width="160px"><Text text="Fornecedor"/></Column>
+                                    <Column width="170px"><Text text="Fornecedor"/></Column>
                                     <Column width="105px" hAlign="End"><Text text="Quantidade"/></Column>
-                                    <Column width="105px"><Text text="Entrega"/></Column>
-                                    <Column width="100px" hAlign="End"><Text text="Status"/></Column>
+                                    <Column width="100px" hAlign="Center"><Text text="Entrega"/></Column>
+                                    <Column width="105px" hAlign="End"><Text text="Status"/></Column>
                                 </columns>
                                 <items>
-                                    <ColumnListItem type="Active" press="onAbrirExtratoDeItem">
+                                    <ColumnListItem type="Active" vAlign="Middle" press="onAbrirExtratoDeItem">
                                         <cells>
-                                            <ObjectIdentifier title="{session>numero}"/>
-                                            <Text text="{session>codigo}"/>
-                                            <Text text="{session>descricao}"/>
-                                            <Text text="{session>fornecedor}"/>
-                                            <Text text="{session>_qtdFmt}"/>
-                                            <Text text="{session>_dataFmt}"/>
+                                            <Text text="{session>numero}" class="spsMono"/>
+                                            <Text text="{session>_codItem}" class="spsMono"/>
+                                            <Text text="{session>_deposito}" class="spsDepBadge"/>
+                                            <Text text="{session>_descLimpa}" class="spsTextSmall"/>
+                                            <Text text="{session>fornecedor}" class="spsTextSmall"/>
+                                            <Text text="{session>_qtdFmt}" class="spsNumText"/>
+                                            <Text text="{session>_dataFmt}" class="spsNumText"/>
                                             <ObjectStatus text="{= (${session>dias_atraso} || 0) > 0 ? ${session>dias_atraso} + 'd atraso' : 'No prazo' }" state="{session>_state}"/>
                                         </cells>
                                     </ColumnListItem>
@@ -453,25 +530,27 @@
                         </IconTabFilter>
 
                         <IconTabFilter text="PCs Atrasados" count="{= (${session>/pedidosAtrasados} || []).length }" icon="sap-icon://alert">
-                            <Table items="{session>/pedidosAtrasados}" noDataText="Nenhum pedido de compra atrasado!" growing="true" growingThreshold="50">
+                            <Table items="{session>/pedidosAtrasados}" sticky="ColumnHeaders" noDataText="Nenhum pedido de compra atrasado!" growing="true" growingThreshold="50">
                                 <columns>
-                                    <Column width="110px"><Text text="Nº PC"/></Column>
-                                    <Column width="155px"><Text text="Insumo"/></Column>
+                                    <Column width="100px"><Text text="Nº PC"/></Column>
+                                    <Column width="120px"><Text text="Código Item"/></Column>
+                                    <Column width="95px"><Text text="Depósito"/></Column>
                                     <Column><Text text="Descrição"/></Column>
-                                    <Column width="160px"><Text text="Fornecedor"/></Column>
+                                    <Column width="170px"><Text text="Fornecedor"/></Column>
                                     <Column width="105px" hAlign="End"><Text text="Quantidade"/></Column>
-                                    <Column width="105px"><Text text="Entrega"/></Column>
+                                    <Column width="100px" hAlign="Center"><Text text="Entrega"/></Column>
                                     <Column width="100px" hAlign="End"><Text text="Atraso"/></Column>
                                 </columns>
                                 <items>
-                                    <ColumnListItem type="Active" press="onAbrirExtratoDeItem">
+                                    <ColumnListItem type="Active" vAlign="Middle" press="onAbrirExtratoDeItem">
                                         <cells>
-                                            <ObjectIdentifier title="{session>numero}"/>
-                                            <Text text="{session>codigo}"/>
-                                            <Text text="{session>descricao}"/>
-                                            <Text text="{session>fornecedor}"/>
-                                            <Text text="{session>_qtdFmt}"/>
-                                            <Text text="{session>_dataFmt}"/>
+                                            <Text text="{session>numero}" class="spsMono"/>
+                                            <Text text="{session>_codItem}" class="spsMono"/>
+                                            <Text text="{session>_deposito}" class="spsDepBadge"/>
+                                            <Text text="{session>_descLimpa}" class="spsTextSmall"/>
+                                            <Text text="{session>fornecedor}" class="spsTextSmall"/>
+                                            <Text text="{session>_qtdFmt}" class="spsNumText"/>
+                                            <Text text="{session>_dataFmt}" class="spsNumText"/>
                                             <ObjectStatus text="{session>dias_atraso}d" state="Error"/>
                                         </cells>
                                     </ColumnListItem>
@@ -506,7 +585,8 @@
                                 </HBox>
                                 <Table items="{session>/ajustesPC}" noDataText="Nenhum ajuste simulado de PC para este cliente.">
                                     <columns>
-                                        <Column width="160px"><Text text="Insumo"/></Column>
+                                        <Column width="125px"><Text text="Código Item"/></Column>
+                                        <Column width="95px"><Text text="Depósito"/></Column>
                                         <Column width="120px"><Text text="Nº PC"/></Column>
                                         <Column width="120px"><Text text="Nova Data"/></Column>
                                         <Column width="110px" hAlign="End"><Text text="Nova Qtd"/></Column>
@@ -514,10 +594,11 @@
                                         <Column width="90px"><Text text="Remover"/></Column>
                                     </columns>
                                     <items>
-                                        <ColumnListItem>
+                                        <ColumnListItem vAlign="Middle">
                                             <cells>
-                                                <Text text="{session>codigo}"/>
-                                                <Text text="{session>numero}"/>
+                                                <Text text="{path: 'session>codigo', formatter: 'window.PortalApp.codItem'}" class="spsMono"/>
+                                                <Text text="{path: 'session>codigo', formatter: 'window.PortalApp.codDeposito'}" class="spsDepBadge"/>
+                                                <Text text="{session>numero}" class="spsMono"/>
                                                 <Text text="{path: 'session>data', formatter: 'window.PortalApp.fmtData'}"/>
                                                 <Text text="{path: 'session>quantidade', formatter: 'window.PortalApp.fmtNum'}"/>
                                                 <Text text="{session>observacao}"/>
@@ -540,8 +621,8 @@
             <VBox class="sapUiSmallMargin">
                 <Toolbar class="sapUiSmallMarginBottom">
                     <Label text="Insumo:"/>
-                    <ComboBox selectedKey="{session>/extratoDados/codigoSelecionado}" items="{session>/insumos}" change="onCarregarExtratoSelecionado" width="440px">
-                        <core:Item key="{session>codigo}" text="{session>codigo} — {session>descricao}"/>
+                    <ComboBox selectedKey="{session>/extratoDados/codigoSelecionado}" items="{session>/insumos}" change="onCarregarExtratoSelecionado" width="480px">
+                        <core:Item key="{session>codigo}" text="{session>_codItem} [{session>_deposito}] — {session>_descLimpa}"/>
                     </ComboBox>
                     <Button text="Consultar" icon="sap-icon://detail-view" type="Emphasized" press="onCarregarExtratoSelecionado"/>
                     <ToolbarSpacer/>

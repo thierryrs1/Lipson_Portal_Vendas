@@ -68,7 +68,14 @@ sap.ui.define([
                 { id: "kpiPrazoComprar", fn: this.onKpiPainelComprar },
                 { id: "kpiPrazoProd", fn: this.onKpiPainelProduzidos },
                 { id: "kpiPrazoPrio", fn: this.onKpiPainelPriorizados },
-                { id: "kpiVisaoPas", fn: this.onIrParaPainel }
+                { id: "kpiVisaoPas", fn: this.onIrParaPainel },
+                { id: "kpiInsTodos", fn: function () { that._setGrupoInsumos("todos"); } },
+                { id: "kpiInsFalta", fn: function () { that._setGrupoInsumos("falta"); } },
+                { id: "kpiInsComprar", fn: function () { that._setGrupoInsumos("comprar"); } },
+                { id: "kpiInsEnviar", fn: function () { that._setGrupoInsumos("enviar"); } },
+                { id: "kpiInsAntecipar", fn: function () { that._setGrupoInsumos("antecipar"); } },
+                { id: "kpiInsUrgente", fn: function () { that._setGrupoInsumos("urgente"); } },
+                { id: "kpiInsExcesso", fn: function () { that._setGrupoInsumos("excesso"); } }
             ];
             aMapa.forEach(function (m) {
                 var oBox = that.byId(m.id);
@@ -86,13 +93,22 @@ sap.ui.define([
             var fp = (this._model() && this._model().getProperty("/filtroPainel")) || {};
             var g = fp.grupo || "todos";
             var bPrio = !!fp.soPriorizados;
+            var fi = (this._model() && this._model().getProperty("/filtroInsumos")) || {};
+            var gi = fi.grupo || "todos";
             var mAtivos = {
                 kpiPrazoTodos: g === "todos" && !bPrio,
                 kpiPrazoNoPrazo: g === "no_prazo",
                 kpiPrazoAtrasa: g === "atrasa",
                 kpiPrazoComprar: g === "comprar",
                 kpiPrazoProd: g === "produzidos",
-                kpiPrazoPrio: bPrio
+                kpiPrazoPrio: bPrio,
+                kpiInsTodos: gi === "todos",
+                kpiInsFalta: gi === "falta",
+                kpiInsComprar: gi === "comprar",
+                kpiInsEnviar: gi === "enviar",
+                kpiInsAntecipar: gi === "antecipar",
+                kpiInsUrgente: gi === "urgente",
+                kpiInsExcesso: gi === "excesso"
             };
             var that = this;
             Object.keys(mAtivos).forEach(function (id) {
@@ -111,7 +127,7 @@ sap.ui.define([
                 if (oTable.data("spsSortInit")) { return; }
                 oTable.data("spsSortInit", true);
 
-                if (!oTable.getHeaderToolbar() && oTable.getId().indexOf("tblPainelPedidos") < 0) {
+                if (!oTable.getHeaderToolbar() && oTable.getId().indexOf("tblPainelPedidos") < 0 && oTable.getId().indexOf("tblInsumosCompras") < 0) {
                     var oSearch = new SearchField({
                         width: "260px",
                         placeholder: "Filtrar nesta tabela...",
@@ -140,15 +156,25 @@ sap.ui.define([
                     var oHdr = oCol.getHeader();
                     var oCell = aCells[idx];
                     if (!oHdr || !oCell) { return; }
-                    var sPath = null;
-                    ["text", "title", "number"].some(function (prop) {
-                        var bi = oCell.getBindingInfo(prop);
-                        if (bi && bi.parts && bi.parts[0] && bi.parts[0].path) {
-                            sPath = bi.parts[0].path;
-                            return true;
+                    var fnExtrairPath = function (oCtrl) {
+                        var sEncontrado = null;
+                        ["text", "title", "number"].some(function (prop) {
+                            var bi = oCtrl.getBindingInfo && oCtrl.getBindingInfo(prop);
+                            if (bi && bi.parts && bi.parts[0] && bi.parts[0].path) {
+                                sEncontrado = bi.parts[0].path;
+                                return true;
+                            }
+                            return false;
+                        });
+                        if (!sEncontrado && oCtrl.getItems) {
+                            (oCtrl.getItems() || []).some(function (oSub) {
+                                sEncontrado = fnExtrairPath(oSub);
+                                return !!sEncontrado;
+                            });
                         }
-                        return false;
-                    });
+                        return sEncontrado;
+                    };
+                    var sPath = fnExtrairPath(oCell);
                     if (!sPath) { return; }
                     oHdr.addStyleClass("sapMPointer");
                     oHdr.setTooltip("Duplo clique para ordenar");
@@ -431,26 +457,34 @@ sap.ui.define([
             var oTblIns = new Table({
                 noDataText: "Sem insumos explodidos para este PA.",
                 columns: [
-                    new Column({ width: "160px", header: new Text({ text: "Insumo (clique p/ extrato)" }) }),
-                    new Column({ width: "105px", hAlign: "End", header: new Text({ text: "(−) Consumo" }) }),
-                    new Column({ width: "145px", hAlign: "End", header: new Text({ text: "Saldo antes → depois" }) }),
+                    new Column({ width: "120px", header: new Text({ text: "Código Item" }) }),
+                    new Column({ width: "92px", header: new Text({ text: "Depósito" }) }),
+                    new Column({ width: "190px", header: new Text({ text: "Descrição" }) }),
+                    new Column({ width: "100px", hAlign: "End", header: new Text({ text: "(−) Consumo" }) }),
+                    new Column({ width: "140px", hAlign: "End", header: new Text({ text: "Saldo antes → depois" }) }),
                     new Column({ header: new Text({ text: "Falta deste PA e como resolver" }) }),
-                    new Column({ width: "110px", header: new Text({ text: "Completo em" }) }),
-                    new Column({ width: "145px", header: new Text({ text: "Situação" }) })
+                    new Column({ width: "100px", hAlign: "Center", header: new Text({ text: "Completo em" }) }),
+                    new Column({ width: "140px", header: new Text({ text: "Situação" }) })
                 ]
             });
 
             var dlg;
             (oLinha._insumosDetalhe || []).forEach(function (ins) {
+                var oTxtCod = new Text({ text: ins._codItem || window.PortalApp.codItem(ins.codigo) }).addStyleClass("spsMono");
+                var oTxtDep = new Text({ text: ins._deposito || window.PortalApp.codDeposito(ins.codigo) }).addStyleClass("spsDepBadge");
+                var oTxtDesc = new Text({ text: ins._descLimpa || window.PortalApp.descLimpa(ins.descricao) }).addStyleClass("spsTextSmall");
                 oTblIns.addItem(new ColumnListItem({
                     type: "Active",
+                    vAlign: "Middle",
                     press: function () {
                         if (dlg) { dlg.close(); }
                         oModel.setProperty("/extratoDados/codigoSelecionado", ins.codigo);
                         that._navegarParaAba("extrato");
                     },
                     cells: [
-                        new ObjectIdentifier({ title: ins.codigo, text: ins.descricao }),
+                        oTxtCod,
+                        oTxtDep,
+                        oTxtDesc,
                         new Text({ text: ins._consumoFmt }),
                         new Text({ text: ins._saldoAntesDepois }),
                         new ObjectStatus({ text: ins._comoResolver, state: ins._state }),
@@ -680,11 +714,17 @@ sap.ui.define([
             window.PortalApp.obterResumoMensal(iid, base, valor).then(function (r) {
                 var meses = (r && r.meses) || [];
                 var linhas = ((r && r.linhas) || []).map(function (l) {
+                    var sep = window.PortalApp.separarCodigoDeposito(l.codigo);
                     var partes = meses.map(function (m) {
                         var v = (l.meses && l.meses[m]) || 0;
                         return v ? (window.PortalApp.rotMes(m) + ": " + window.PortalApp.fmtNum(v)) : null;
                     }).filter(Boolean);
-                    return Object.assign({}, l, { _mesesResumo: partes.join("  |  ") || "—" });
+                    return Object.assign({}, l, {
+                        _codItem: sep.item,
+                        _deposito: sep.deposito,
+                        _descLimpa: window.PortalApp.descLimpa(l.descricao),
+                        _mesesResumo: partes.join("  |  ") || "—"
+                    });
                 });
                 oModel.setProperty("/resumoMensalDados/mesesTexto", meses.map(window.PortalApp.rotMes).join(", ") || "—");
                 oModel.setProperty("/resumoMensalDados/linhas", linhas);
@@ -701,17 +741,129 @@ sap.ui.define([
         },
 
         // ==================== 4. INSUMOS E COMPRAS ====================
+        _setGrupoInsumos: function (sGrupo) {
+            this._model().setProperty("/filtroInsumos/grupo", sGrupo);
+            this.onFiltrarInsumos();
+        },
+
+        onLimparFiltrosInsumos: function () {
+            var oModel = this._model();
+            var bMais = !!oModel.getProperty("/filtroInsumos/verMaisColunas");
+            oModel.setProperty("/filtroInsumos", {
+                busca: "",
+                grupo: "todos",
+                dono: "",
+                verIgnorados: false,
+                verMaisColunas: bMais
+            });
+            this.onFiltrarInsumos();
+        },
+
         onFiltrarInsumos: function () {
             var oModel = this._model();
             var lista = oModel.getProperty("/insumos") || [];
-            var q = String(oModel.getProperty("/filtroInsumosBusca") || "").trim().toLowerCase();
-            var soFalta = !!oModel.getProperty("/filtroInsumosSoFalta");
+            var fi = oModel.getProperty("/filtroInsumos") || {};
+            var q = String(fi.busca || "").trim().toLowerCase();
+            var g = fi.grupo || "todos";
+            var dono = fi.dono || "";
+            var verIgn = !!fi.verIgnorados;
+
+            oModel.setProperty("/kpisInsumos", window.PortalApp.calcularKpisInsumos(lista, verIgn, dono));
+
             var filt = lista.filter(function (i) {
-                if (soFalta && !(Number(i.comprar_total) > 0 || Number(i.falta_nas_datas) < 0)) { return false; }
+                if (i.descricao === "sem necessidade de compra") { return false; }
+                if (!verIgn && i.ignorado) { return false; }
+                if (dono && i.dono !== dono) { return false; }
+
+                var sit = String(i.situacao || "");
+                var bCliEnv = !!i._clienteEnvia;
+                if (g === "falta" && !(Number(i.falta_nas_datas) < 0)) { return false; }
+                if (g === "comprar" && !(sit.indexOf("COMPRAR") >= 0 && !bCliEnv)) { return false; }
+                if (g === "enviar" && !(sit.indexOf("COMPRAR") >= 0 && bCliEnv)) { return false; }
+                if (g === "antecipar" && sit.indexOf("ANTECIPAR") < 0) { return false; }
+                if (g === "urgente" && sit.indexOf("URGENTE") < 0) { return false; }
+                if (g === "excesso" && !i.alerta_excesso) { return false; }
+
                 if (!q) { return true; }
-                return [i.codigo, i.descricao, i.dono, i.situacao].join(" ").toLowerCase().indexOf(q) >= 0;
+                return [i.codigo, i._codItem, i._deposito, i.codigo_cliente, i.descricao, i.dono, i._sitTela, i._proximaAcao].join(" ").toLowerCase().indexOf(q) >= 0;
             });
             oModel.setProperty("/insumosFiltrados", filt);
+            this._atualizarDestaqueKpis();
+        },
+
+        onAbrirDetalheInsumo: function (oEvent) {
+            var that = this;
+            var oModel = this._model();
+            var oIns = oEvent.getSource().getBindingContext("session").getObject();
+            if (!oIns) { return; }
+
+            var aItens = [];
+            if (oIns.alerta_excesso) {
+                aItens.push(new ObjectStatus({
+                    text: oIns.alerta_excesso,
+                    state: oIns.alerta_grave ? "Error" : "Warning",
+                    icon: "sap-icon://alert"
+                }).addStyleClass("sapUiSmallMarginBottom"));
+            }
+
+            aItens.push(new Panel({
+                headerText: "O que fazer (plano mês a mês)",
+                class: "sapUiSmallMarginBottom",
+                content: new TextArea({
+                    value: oIns.o_que_fazer || oIns._proximaAcao || "Nada a fazer — o insumo atende todos os PAs nas datas.",
+                    rows: 6,
+                    width: "100%",
+                    editable: false
+                })
+            }));
+
+            if (oIns.pas_com_falta) {
+                aItens.push(new Panel({
+                    headerText: "PAs com falta deste insumo",
+                    class: "sapUiSmallMarginBottom",
+                    content: new TextArea({
+                        value: oIns.pas_com_falta,
+                        rows: 4,
+                        width: "100%",
+                        editable: false
+                    })
+                }));
+            }
+
+            if (oIns.pedidos_do_insumo) {
+                aItens.push(new Panel({
+                    headerText: "Pedidos de compra em aberto deste insumo",
+                    class: "sapUiSmallMarginBottom",
+                    content: new TextArea({
+                        value: oIns.pedidos_do_insumo,
+                        rows: 4,
+                        width: "100%",
+                        editable: false
+                    })
+                }));
+            }
+
+            var dlg = new Dialog({
+                title: (oIns._codItem || oIns.codigo) + " [Depósito " + (oIns._deposito || "—") + "] — " + (oIns._descLimpa || oIns.descricao),
+                contentWidth: "780px",
+                resizable: true,
+                draggable: true,
+                content: new VBox({ class: "sapUiSmallMargin", items: aItens }),
+                beginButton: new Button({
+                    text: "Abrir Extrato do Insumo",
+                    type: "Emphasized",
+                    icon: "sap-icon://list",
+                    press: function () {
+                        dlg.close();
+                        oModel.setProperty("/extratoDados/codigoSelecionado", oIns.codigo);
+                        that._navegarParaAba("extrato");
+                    }
+                }),
+                endButton: new Button({ text: "Fechar", press: function () { dlg.close(); } }),
+                afterClose: function () { dlg.destroy(); }
+            });
+            this.getView().addDependent(dlg);
+            dlg.open();
         },
 
         onExportarInsumosExcel: function () {

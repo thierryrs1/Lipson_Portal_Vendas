@@ -21,9 +21,19 @@
             width: 100%;
         }
 
-        @media (max-width: 1200px) {
+        .spsKpiGrid7 {
+            display: grid !important;
+            grid-template-columns: repeat(7, minmax(125px, 1fr));
+            gap: 0.6rem;
+            width: 100%;
+        }
+
+        @media (max-width: 1280px) {
             .spsKpiGrid {
                 grid-template-columns: repeat(3, minmax(145px, 1fr));
+            }
+            .spsKpiGrid7 {
+                grid-template-columns: repeat(4, minmax(125px, 1fr));
             }
         }
 
@@ -91,6 +101,82 @@
 
         .spsMono {
             font-family: Consolas, "Courier New", monospace;
+            font-size: 0.8rem !important;
+            font-weight: 600 !important;
+            color: #1d2d3e !important;
+            white-space: nowrap;
+        }
+
+        .spsDepBadge {
+            display: inline-block;
+            background: #eef2f6;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            padding: 1px 6px !important;
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 0.72rem !important;
+            font-weight: 600 !important;
+            color: #334155 !important;
+            white-space: nowrap;
+            line-height: 1.3 !important;
+        }
+
+        .spsTextSmall {
+            font-size: 0.78rem !important;
+            color: #334155 !important;
+            line-height: 1.3 !important;
+        }
+
+        .spsNumText {
+            font-size: 0.8rem !important;
+            font-variant-numeric: tabular-nums;
+            color: #1d2d3e !important;
+            white-space: nowrap;
+        }
+
+        .spsNumRed {
+            font-size: 0.8rem !important;
+            font-weight: 700 !important;
+            font-variant-numeric: tabular-nums;
+            color: #aa0808 !important;
+            white-space: nowrap;
+        }
+
+        .spsNumGreen {
+            font-size: 0.8rem !important;
+            font-weight: 600 !important;
+            font-variant-numeric: tabular-nums;
+            color: #188918 !important;
+            white-space: nowrap;
+        }
+
+        .spsValRoxo { color: #6d28d9 !important; }
+
+        /* Deixa ObjectNumber e células das tabelas SAP UI5 proporcionais (sem fonte gigante) */
+        .sapMListTblCell .sapMObjectNumberText {
+            font-size: 0.82rem !important;
+            font-weight: 600 !important;
+        }
+
+        .sapMListTblCell .sapMObjectNumberUnit {
+            font-size: 0.7rem !important;
+        }
+
+        .sapMListTblCell .sapMObjIdentifierTitle .sapMText,
+        .sapMListTblCell .sapMObjIdentifierTitle .sapMLnk {
+            font-size: 0.82rem !important;
+            white-space: nowrap;
+        }
+
+        .sapMListTblCell .sapMObjIdentifierText .sapMText {
+            font-size: 0.74rem !important;
+            color: #475569 !important;
+        }
+
+        .sapMListTblHeaderCell .sapMText {
+            font-size: 0.76rem !important;
+            font-weight: 700 !important;
+            color: #334155 !important;
         }
 
         .spsLoginPage .sapMPageEnableScrolling,

@@ -16,9 +16,9 @@ Portal enxuto reconstruído em **SAP UI5 (via bootstrap `sap_horizon`)** focado 
    - Modal **`Detalhes`** com explosão insumo a insumo do PA (`Consumo`, `Saldo antes → depois`, `Falta e como resolver`, `Insumo completo em`, `Situação`), mensagem pronta para o cliente com cópia em 1 clique e gravação de decisões (*Prioridade do cliente*, *Prioridade geral*, *Data manual*, *Situação do PA*, *Prazo de produção*, *Observação*);
    - Modal **Mensagens por pedido**, modal **Mudar data do Pedido de Venda**, **Exportar para Excel** e **Relatório para o cliente (Excel)**.
 2. **Visão Geral** (KPIs, alertas, Resumo por Mês de Entrega e Insumos Críticos).
-3. **Resumo de Insumos por Mês** (mapa mensal por necessidade/entrega e falta/compra + Excel).
-4. **Insumos e Compras** (saldo disponível, PCs abertos, necessidade, saldo final, comprar, pedir até + Excel).
-5. **Pedidos de compra** (Todos da Carteira, PCs Atrasados e Simulação/Ajuste de recebimento de PC + Excel).
+3. **Resumo de Insumos por Mês** (mapa mensal com colunas separadas de `Código` e `Depósito`, necessidade/entrega e falta/compra + Excel).
+4. **Insumos e Compras** (7 KPIs clicáveis de filtro, colunas separadas de `Código` e `Depósito`, tipografia compacta, filtro por dono do estoque, *Próxima ação* resumida e modal `Plano` com ações mês a mês, PAs com falta e PCs + Excel).
+5. **Pedidos de compra** (colunas separadas de `Código Item` e `Depósito` sem quebra de linha, Todos da Carteira, PCs Atrasados e Simulação/Ajuste de recebimento de PC + Excel).
 6. **Extrato do Insumo** (balanço PA a PA na ordem de atendimento da fila).
 7. **Simular e ver impacto** (Modo Simulação Iniciar/Gravar/Descartar, Impacto das Prioridades, Sugestões Automáticas e Comparar Cargas).
 8. **Visão do Gestor** (consolidado de todos os clientes e meses).
