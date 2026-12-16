@@ -52,7 +52,6 @@
                         press="onBuscarSap"/>
                 <ToolbarSeparator/>
                 <Text text="{session>/usuario/nome} ({session>/perfilRotulo})" class="sapUiTinyMarginEnd"/>
-                <Button text="Senha" icon="sap-icon://key" type="Transparent" press="onAbrirDialogSenha"/>
                 <Button text="Sair" icon="sap-icon://log" type="Transparent" press="onLogout"/>
             </tnt:ToolHeader>
         </tnt:header>

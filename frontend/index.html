@@ -14,10 +14,79 @@
             padding: 0;
         }
 
-        .spsKpiTile {
-            min-width: 175px;
-            margin-right: 0.75rem;
-            margin-bottom: 0.75rem;
+        .spsKpiGrid {
+            display: grid !important;
+            grid-template-columns: repeat(6, minmax(145px, 1fr));
+            gap: 0.65rem;
+            width: 100%;
+        }
+
+        @media (max-width: 1200px) {
+            .spsKpiGrid {
+                grid-template-columns: repeat(3, minmax(145px, 1fr));
+            }
+        }
+
+        .spsKpiCard {
+            background: #ffffff;
+            border: 1px solid #d9e0e6;
+            border-radius: 0.5rem;
+            padding: 0.6rem 0.85rem;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+            transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+            box-sizing: border-box;
+        }
+
+        .spsKpiClick {
+            cursor: pointer;
+        }
+
+        .spsKpiClick:hover {
+            border-color: #0070f2;
+            box-shadow: 0 2px 6px rgba(0, 112, 242, 0.12);
+        }
+
+        .spsKpiAtivo {
+            border: 2px solid #0070f2 !important;
+            background: #f0f7ff !important;
+        }
+
+        .spsKpiRotulo {
+            font-size: 0.76rem !important;
+            font-weight: 600 !important;
+            color: #475569 !important;
+            line-height: 1.15 !important;
+            margin-bottom: 0.25rem !important;
+        }
+
+        .spsKpiValor {
+            font-size: 1.35rem !important;
+            font-weight: 700 !important;
+            color: #1d2d3e !important;
+            line-height: 1.2 !important;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .spsValVerde { color: #188918 !important; }
+        .spsValAmbar { color: #c35500 !important; }
+        .spsValVermelho { color: #aa0808 !important; }
+        .spsValAzul { color: #0070f2 !important; }
+        .spsValCinza { color: #556b82 !important; }
+
+        .spsKpiSub {
+            font-size: 0.7rem !important;
+            color: #64748b !important;
+            margin-top: 0.15rem !important;
+        }
+
+        .spsSubText {
+            font-size: 0.74rem !important;
+            color: #64748b !important;
+        }
+
+        .spsBoldText {
+            font-weight: 700 !important;
+            color: #1d2d3e !important;
         }
 
         .spsMono {

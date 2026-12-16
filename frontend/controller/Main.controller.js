@@ -56,6 +56,51 @@ sap.ui.define([
 
         onAfterRendering: function () {
             this._habilitarOrdenacaoEFiltroTabelas();
+            this._conectarKpisClicaveis();
+        },
+
+        _conectarKpisClicaveis: function () {
+            var that = this;
+            var aMapa = [
+                { id: "kpiPrazoTodos", fn: this.onKpiPainelTodos },
+                { id: "kpiPrazoNoPrazo", fn: this.onKpiPainelNoPrazo },
+                { id: "kpiPrazoAtrasa", fn: this.onKpiPainelAtrasa },
+                { id: "kpiPrazoComprar", fn: this.onKpiPainelComprar },
+                { id: "kpiPrazoProd", fn: this.onKpiPainelProduzidos },
+                { id: "kpiPrazoPrio", fn: this.onKpiPainelPriorizados },
+                { id: "kpiVisaoPas", fn: this.onIrParaPainel }
+            ];
+            aMapa.forEach(function (m) {
+                var oBox = that.byId(m.id);
+                if (oBox && !oBox.data("spsClickInit")) {
+                    oBox.data("spsClickInit", true);
+                    oBox.attachBrowserEvent("click", function () {
+                        m.fn.call(that);
+                    });
+                }
+            });
+            this._atualizarDestaqueKpis();
+        },
+
+        _atualizarDestaqueKpis: function () {
+            var fp = (this._model() && this._model().getProperty("/filtroPainel")) || {};
+            var g = fp.grupo || "todos";
+            var bPrio = !!fp.soPriorizados;
+            var mAtivos = {
+                kpiPrazoTodos: g === "todos" && !bPrio,
+                kpiPrazoNoPrazo: g === "no_prazo",
+                kpiPrazoAtrasa: g === "atrasa",
+                kpiPrazoComprar: g === "comprar",
+                kpiPrazoProd: g === "produzidos",
+                kpiPrazoPrio: bPrio
+            };
+            var that = this;
+            Object.keys(mAtivos).forEach(function (id) {
+                var oBox = that.byId(id);
+                if (oBox) {
+                    oBox.toggleStyleClass("spsKpiAtivo", !!mAtivos[id]);
+                }
+            });
         },
 
         _habilitarOrdenacaoEFiltroTabelas: function () {
@@ -317,6 +362,7 @@ sap.ui.define([
                 return txt.indexOf(q) >= 0;
             });
             oModel.setProperty("/painelFiltrado", filt);
+            this._atualizarDestaqueKpis();
         },
 
         onClicarMesVisaoGeral: function (oEvent) {

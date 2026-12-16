@@ -200,23 +200,29 @@ window.PortalApp = (function () {
             var completosTexto = compUpper === "COMPLETOS"
                 ? "já em casa"
                 : (fmtData(p.completos_em) + (p.classe_mes === "risco" ? " (RISCO)" : ""));
-            var pcpPartes = [];
-            if (p.data_programada) {
-                pcpPartes.push("PCP: " + fmtData(p.data_programada));
-                if (p.n_alteracoes > 0) { pcpPartes.push("reprog. " + p.n_alteracoes + "x"); }
-            } else {
-                pcpPartes.push("não programado");
-            }
-            if (p.etapa_producao) { pcpPartes.push(p.etapa_producao); }
+            var pcpDataTexto = p.data_programada
+                ? ("PCP: " + fmtData(p.data_programada) + (p.n_alteracoes > 0 ? " (" + p.n_alteracoes + "x)" : ""))
+                : "Não programado";
+            var etapaUpper = String(p.etapa_producao || "").toUpperCase();
+            var etapaState = etapaUpper.indexOf("APONTADO") >= 0
+                ? "Success"
+                : (etapaUpper.indexOf("PRODU") >= 0 || etapaUpper.indexOf("PESAG") >= 0 || etapaUpper.indexOf("SEPARA") >= 0 ? "Information" : "None");
 
             var valorTxt = fmtReais(p.valor || 0);
             if (p.valor_estimado) {
                 valorTxt = (p.valor_estimado.preco ? fmtReais(p.valor) + " (EST.)" : "SEM PREÇO");
             }
 
-            var sitTxt = p.situacao_tela || p.situacao || "";
-            if (p.alerta_vencimento === "PERDA") { sitTxt += " · LOTE PERDE"; }
-            else if (p.alerta_vencimento === "VENCE" || (p.insumos_vencer && p.insumos_vencer.length)) { sitTxt += " · LOTE VENCE"; }
+            var sitPrincipal = p.situacao_tela || p.situacao || "";
+            var alertaLoteTexto = "";
+            var alertaLoteState = "None";
+            if (p.alerta_vencimento === "PERDA") {
+                alertaLoteTexto = "LOTE PERDE";
+                alertaLoteState = "Error";
+            } else if (p.alerta_vencimento === "VENCE" || (p.insumos_vencer && p.insumos_vencer.length)) {
+                alertaLoteTexto = "LOTE VENCE (30d)";
+                alertaLoteState = "Warning";
+            }
 
             var insumosDetalhe = (p.insumos || []).map(function (ins) {
                 var como = "atendido";
@@ -249,9 +255,12 @@ window.PortalApp = (function () {
                 _dataManualFmt: p.data_programada ? ("🔒 " + (p.data_manual ? fmtData(p.data_manual) : "travada")) : (p.data_manual ? fmtData(p.data_manual) : "—"),
                 _completosTexto: completosTexto,
                 _completosState: compUpper === "COMPLETOS" ? "Success" : (p.classe_mes === "risco" ? "Error" : "None"),
-                _pcpTexto: pcpPartes.join(" · "),
+                _pcpDataTexto: pcpDataTexto,
+                _etapaState: etapaState,
                 _valorFmt: valorTxt,
-                _sitTexto: sitTxt,
+                _sitPrincipal: sitPrincipal,
+                _alertaLoteTexto: alertaLoteTexto,
+                _alertaLoteState: alertaLoteState,
                 _state: estadoSituacao(p.situacao),
                 _insumosDetalhe: insumosDetalhe
             });

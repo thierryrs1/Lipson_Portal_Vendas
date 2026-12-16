@@ -55,50 +55,74 @@
                 </Panel>
 
                 <!-- KPIs Linha 1: Prazo (clicáveis para filtrar a tabela) -->
-                <Title text="Prazo — quantas linhas de pedido (clique para filtrar)" level="H6" class="sapUiTinyMarginBottom"/>
-                <HBox wrap="Wrap" class="sapUiTinyMarginBottom">
-                    <GenericTile header="Linhas de pedido (PAs)" subheader="Todos" class="spsKpiTile" frameType="OneByHalf" press="onKpiPainelTodos">
-                        <TileContent><NumericContent value="{session>/kpis/pas}" withMargin="false"/></TileContent>
-                    </GenericTile>
-                    <GenericTile header="No prazo (linhas)" subheader="Filtrar no prazo" class="spsKpiTile" frameType="OneByHalf" press="onKpiPainelNoPrazo">
-                        <TileContent><NumericContent value="{session>/kpis/no_prazo}" valueColor="Good" withMargin="false"/></TileContent>
-                    </GenericTile>
-                    <GenericTile header="Atrasam c/ mat. ou PC" subheader="Aguarda PC / produção" class="spsKpiTile" frameType="OneByHalf" press="onKpiPainelAtrasa">
-                        <TileContent><NumericContent value="{session>/kpis/atrasam_aguardam_pc}" valueColor="Critical" withMargin="false"/></TileContent>
-                    </GenericTile>
-                    <GenericTile header="Dependem de compra" subheader="Falta comprar" class="spsKpiTile" frameType="OneByHalf" press="onKpiPainelComprar">
-                        <TileContent><NumericContent value="{session>/kpis/falta_comprar}" valueColor="Error" withMargin="false"/></TileContent>
-                    </GenericTile>
-                    <GenericTile header="Produzidos / produção" subheader="Já em produção/pronto" class="spsKpiTile" frameType="OneByHalf" press="onKpiPainelProduzidos">
-                        <TileContent><NumericContent value="{session>/kpis/produzidos}" withMargin="false"/></TileContent>
-                    </GenericTile>
-                    <GenericTile header="Priorizados" subheader="Com prioridade manual" class="spsKpiTile" frameType="OneByHalf" press="onKpiPainelPriorizados">
-                        <TileContent><NumericContent value="{session>/kpis/priorizados}" valueColor="Good" withMargin="false"/></TileContent>
-                    </GenericTile>
+                <Title text="Prazo — quantas linhas de pedido (clique num quadro para filtrar)" level="H6" class="sapUiTinyMarginBottom"/>
+                <HBox class="spsKpiGrid sapUiTinyMarginBottom">
+                    <VBox id="kpiPrazoTodos" class="spsKpiCard spsKpiClick spsKpiAtivo">
+                        <Text text="Linhas de pedido (PAs)" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpis/pas}" class="spsKpiValor"/>
+                        <Text text="Total da carteira" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox id="kpiPrazoNoPrazo" class="spsKpiCard spsKpiClick">
+                        <Text text="No prazo (linhas)" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpis/no_prazo}" class="spsKpiValor spsValVerde"/>
+                        <Text text="Entregam até a data" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox id="kpiPrazoAtrasa" class="spsKpiCard spsKpiClick">
+                        <Text text="Atrasam c/ material ou PC" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpis/atrasam_aguardam_pc}" class="spsKpiValor spsValAmbar"/>
+                        <Text text="Aguarda PC ou prazo prod." class="spsKpiSub"/>
+                    </VBox>
+                    <VBox id="kpiPrazoComprar" class="spsKpiCard spsKpiClick">
+                        <Text text="Dependem de compra" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpis/falta_comprar}" class="spsKpiValor spsValVermelho"/>
+                        <Text text="Falta insumo sem PC" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox id="kpiPrazoProd" class="spsKpiCard spsKpiClick">
+                        <Text text="Produzidos / em produção" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpis/produzidos}" class="spsKpiValor spsValCinza"/>
+                        <Text text="OP iniciada ou pronta" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox id="kpiPrazoPrio" class="spsKpiCard spsKpiClick">
+                        <Text text="Priorizados" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpis/priorizados}" class="spsKpiValor spsValAzul"/>
+                        <Text text="Com prioridade manual" class="spsKpiSub"/>
+                    </VBox>
                 </HBox>
 
                 <!-- KPIs Linha 2: Material em R$ (com IPI) -->
-                <VBox visible="{session>/kpisValor/temValor}" class="sapUiTinyMarginBottom">
+                <VBox visible="{session>/kpisValor/temValor}" class="sapUiSmallMarginBottom">
                     <Title text="Material — valor em R$ (com IPI)" level="H6" class="sapUiTinyMarginBottom"/>
-                    <HBox wrap="Wrap">
-                        <GenericTile header="Valor da carteira" subheader="{session>/kpisValor/totalFmt}" class="spsKpiTile" frameType="OneByHalf">
-                            <TileContent><NumericContent value="100%" withMargin="false"/></TileContent>
-                        </GenericTile>
-                        <GenericTile header="Material completo" subheader="{session>/kpisValor/completoFmt}" class="spsKpiTile" frameType="OneByHalf">
-                            <TileContent footer="{session>/kpisValor/completoPct}"><NumericContent value="OK" valueColor="Good" withMargin="false"/></TileContent>
-                        </GenericTile>
-                        <GenericTile header="Aguarda fornecedor" subheader="{session>/kpisValor/aguardaFmt}" class="spsKpiTile" frameType="OneByHalf">
-                            <TileContent footer="{session>/kpisValor/aguardaPct}"><NumericContent value="PC" valueColor="Critical" withMargin="false"/></TileContent>
-                        </GenericTile>
-                        <GenericTile header="Risco no mês" subheader="{session>/kpisValor/riscoFmt}" class="spsKpiTile" frameType="OneByHalf">
-                            <TileContent footer="{session>/kpisValor/riscoPct}"><NumericContent value="!" valueColor="Error" withMargin="false"/></TileContent>
-                        </GenericTile>
-                        <GenericTile header="Falta comprar" subheader="{session>/kpisValor/comprarFmt}" class="spsKpiTile" frameType="OneByHalf">
-                            <TileContent footer="{session>/kpisValor/comprarPct}"><NumericContent value="MP" valueColor="Error" withMargin="false"/></TileContent>
-                        </GenericTile>
-                        <GenericTile header="Produzido / produzindo" subheader="{session>/kpisValor/foraFmt}" class="spsKpiTile" frameType="OneByHalf">
-                            <TileContent><NumericContent value="OP" withMargin="false"/></TileContent>
-                        </GenericTile>
+                    <HBox class="spsKpiGrid">
+                        <VBox class="spsKpiCard">
+                            <Text text="Valor da carteira (c/ IPI)" class="spsKpiRotulo"/>
+                            <Text text="{session>/kpisValor/totalFmt}" class="spsKpiValor"/>
+                            <Text text="100% da carteira" class="spsKpiSub"/>
+                        </VBox>
+                        <VBox class="spsKpiCard">
+                            <Text text="Material completo" class="spsKpiRotulo"/>
+                            <Text text="{session>/kpisValor/completoFmt}" class="spsKpiValor spsValVerde"/>
+                            <Text text="{= ${session>/kpisValor/completoPct} || 'Todos insumos em casa' }" class="spsKpiSub"/>
+                        </VBox>
+                        <VBox class="spsKpiCard">
+                            <Text text="Aguarda fornecedor" class="spsKpiRotulo"/>
+                            <Text text="{session>/kpisValor/aguardaFmt}" class="spsKpiValor spsValAmbar"/>
+                            <Text text="{= ${session>/kpisValor/aguardaPct} || 'Coberto por PC aberto' }" class="spsKpiSub"/>
+                        </VBox>
+                        <VBox class="spsKpiCard">
+                            <Text text="Risco no mês" class="spsKpiRotulo"/>
+                            <Text text="{session>/kpisValor/riscoFmt}" class="spsKpiValor spsValVermelho"/>
+                            <Text text="{= ${session>/kpisValor/riscoPct} || 'Após dia de corte / PC atras.' }" class="spsKpiSub"/>
+                        </VBox>
+                        <VBox class="spsKpiCard">
+                            <Text text="Falta comprar" class="spsKpiRotulo"/>
+                            <Text text="{session>/kpisValor/comprarFmt}" class="spsKpiValor spsValVermelho"/>
+                            <Text text="{= ${session>/kpisValor/comprarPct} || 'Exige nova compra / envio' }" class="spsKpiSub"/>
+                        </VBox>
+                        <VBox class="spsKpiCard">
+                            <Text text="Produzido / produzindo" class="spsKpiRotulo"/>
+                            <Text text="{session>/kpisValor/foraFmt}" class="spsKpiValor spsValCinza"/>
+                            <Text text="OP em produção ou pronta" class="spsKpiSub"/>
+                        </VBox>
                     </HBox>
                 </VBox>
 
@@ -121,41 +145,47 @@
                 </OverflowToolbar>
 
                 <!-- Tabela Principal do Painel de Pedidos -->
-                <Table id="tblPainelPedidos" items="{session>/painelFiltrado}" noDataText="Nenhuma linha encontrada para os filtros selecionados." growing="true" growingThreshold="50">
+                <Table id="tblPainelPedidos" items="{session>/painelFiltrado}" sticky="ColumnHeaders" noDataText="Nenhuma linha encontrada para os filtros selecionados." growing="true" growingThreshold="50">
                     <columns>
-                        <Column width="105px"><Text text="Pedido"/></Column>
-                        <Column width="230px"><Text text="Produto (PA)"/></Column>
-                        <Column width="85px" hAlign="End"><Text text="Qtd"/></Column>
-                        <Column width="95px"><Text text="Entrega pedida"/></Column>
-                        <Column width="95px"><Text text="Previsão"/></Column>
+                        <Column width="95px"><Text text="Pedido"/></Column>
+                        <Column><Text text="Produto (PA)"/></Column>
+                        <Column width="82px" hAlign="End"><Text text="Qtd"/></Column>
+                        <Column width="102px" hAlign="Center"><Text text="Entrega pedida"/></Column>
+                        <Column width="102px" hAlign="Center"><Text text="Previsão"/></Column>
                         <Column width="70px" hAlign="End"><Text text="Atraso"/></Column>
-                        <Column width="175px"><Text text="Situação do pedido"/></Column>
-                        <Column width="155px"><Text text="Programação e produção"/></Column>
-                        <Column width="75px" hAlign="End"><Text text="Faltas"/></Column>
-                        <Column width="120px"><Text text="Material completo"/></Column>
-                        <Column width="120px" hAlign="End"><Text text="Valor (R$)"/></Column>
+                        <Column width="185px"><Text text="Situação do pedido"/></Column>
+                        <Column width="150px"><Text text="Programação e produção"/></Column>
+                        <Column width="65px" hAlign="Center"><Text text="Faltas"/></Column>
+                        <Column width="115px" hAlign="Center"><Text text="Material completo"/></Column>
+                        <Column width="112px" hAlign="End"><Text text="Valor (R$)"/></Column>
                         <!-- Colunas Extras (ligadas pelo CheckBox 'Mostrar mais colunas') -->
-                        <Column width="65px" hAlign="End" visible="{session>/filtroPainel/verMaisColunas}"><Text text="Fila"/></Column>
-                        <Column width="95px" visible="{session>/filtroPainel/verMaisColunas}"><Text text="Mat. até"/></Column>
-                        <Column width="95px" visible="{session>/filtroPainel/verMaisColunas}"><Text text="Data manual"/></Column>
-                        <Column width="75px" hAlign="End" visible="{session>/filtroPainel/verMaisColunas}"><Text text="Prio Cli."/></Column>
-                        <Column width="75px" hAlign="End" visible="{session>/filtroPainel/verMaisColunas}"><Text text="Prio Geral"/></Column>
-                        <Column width="75px" hAlign="End" visible="{session>/filtroPainel/verMaisColunas}"><Text text="LT Prod."/></Column>
+                        <Column width="62px" hAlign="End" visible="{session>/filtroPainel/verMaisColunas}"><Text text="Fila"/></Column>
+                        <Column width="95px" hAlign="Center" visible="{session>/filtroPainel/verMaisColunas}"><Text text="Mat. até"/></Column>
+                        <Column width="95px" hAlign="Center" visible="{session>/filtroPainel/verMaisColunas}"><Text text="Data manual"/></Column>
+                        <Column width="72px" hAlign="Center" visible="{session>/filtroPainel/verMaisColunas}"><Text text="Prio Cli."/></Column>
+                        <Column width="75px" hAlign="Center" visible="{session>/filtroPainel/verMaisColunas}"><Text text="Prio Geral"/></Column>
+                        <Column width="72px" hAlign="End" visible="{session>/filtroPainel/verMaisColunas}"><Text text="LT Prod."/></Column>
                         <Column width="140px" visible="{session>/filtroPainel/verMaisColunas}"><Text text="Observação"/></Column>
                         <!-- Ações -->
-                        <Column width="175px"><Text text="Detalhes / Decidir"/></Column>
+                        <Column width="145px" hAlign="End"><Text text="Ações"/></Column>
                     </columns>
                     <items>
-                        <ColumnListItem type="Active" press="onAbrirDetalhePA">
+                        <ColumnListItem type="Active" vAlign="Middle" press="onAbrirDetalhePA">
                             <cells>
-                                <Text text="{session>_pedidoCurto}"/>
-                                <ObjectIdentifier title="{session>pa}" text="{= (${session>todosClientes} || ${session>cliente} ? ${session>cliente} + ' — ' : '') + ${session>_produtoLimpo} }"/>
+                                <Text text="{session>_pedidoCurto}" class="spsMono"/>
+                                <ObjectIdentifier title="{session>pa}" text="{= (${session>/todosClientes} &amp;&amp; ${session>cliente} ? ${session>cliente} + ' · ' : '') + ${session>_produtoLimpo} }"/>
                                 <Text text="{session>_qtdFmt}"/>
                                 <Text text="{session>_entregaPdvFmt}"/>
-                                <ObjectIdentifier title="{session>_previsaoFmt}"/>
+                                <Text text="{session>_previsaoFmt}" class="spsBoldText"/>
                                 <ObjectStatus text="{= (${session>atraso} || 0) > 0 ? ${session>atraso} + 'd' : '0' }" state="{= (${session>atraso} || 0) > 0 ? 'Error' : 'Success' }"/>
-                                <ObjectStatus text="{session>_sitTexto}" state="{session>_state}"/>
-                                <Text text="{session>_pcpTexto}"/>
+                                <VBox>
+                                    <ObjectStatus text="{session>_sitPrincipal}" state="{session>_state}"/>
+                                    <ObjectStatus visible="{= !!${session>_alertaLoteTexto} }" text="{session>_alertaLoteTexto}" state="{session>_alertaLoteState}" icon="sap-icon://fob-watch"/>
+                                </VBox>
+                                <VBox>
+                                    <Text text="{session>_pcpDataTexto}" class="spsSubText"/>
+                                    <ObjectStatus visible="{= !!${session>etapa_producao} }" text="{session>etapa_producao}" state="{session>_etapaState}"/>
+                                </VBox>
                                 <ObjectStatus text="{session>insumos_em_falta}" state="{= (${session>insumos_em_falta} || 0) > 0 ? 'Error' : 'Success' }"/>
                                 <ObjectStatus text="{session>_completosTexto}" state="{session>_completosState}"/>
                                 <Text text="{session>_valorFmt}"/>
@@ -168,9 +198,9 @@
                                 <Text text="{session>lt_considerado}d"/>
                                 <Text text="{session>observacao}"/>
                                 <!-- Botões da Linha -->
-                                <HBox>
-                                    <Button text="[+] Detalhes" type="Emphasized" press="onAbrirDetalhePA" class="sapUiTinyMarginEnd"/>
-                                    <Button icon="sap-icon://calendar" tooltip="Mudar data do Pedido de Venda" visible="{= ${session>/menu/alteraDataPV} &amp;&amp; !${session>data_programada} }" press="onAbrirModalDataPV"/>
+                                <HBox justifyContent="End" alignItems="Center">
+                                    <Button text="Detalhes" icon="sap-icon://detail-view" type="Default" press="onAbrirDetalhePA" class="sapUiTinyMarginEnd"/>
+                                    <Button icon="sap-icon://calendar" type="Transparent" tooltip="Mudar data do Pedido de Venda" visible="{= ${session>/menu/alteraDataPV} &amp;&amp; !${session>data_programada} }" press="onAbrirModalDataPV"/>
                                 </HBox>
                             </cells>
                         </ColumnListItem>
@@ -192,25 +222,37 @@
                     <MessageStrip text="{session>texto}" type="{session>tipo}" showIcon="true" class="sapUiTinyMarginBottom"/>
                 </VBox>
 
-                <HBox wrap="Wrap" class="sapUiSmallMarginBottom">
-                    <GenericTile header="Linhas de pedido (PAs)" class="spsKpiTile" frameType="OneByHalf" press="onIrParaPainel">
-                        <TileContent><NumericContent value="{session>/kpis/pas}" withMargin="false"/></TileContent>
-                    </GenericTile>
-                    <GenericTile header="No prazo (linhas)" class="spsKpiTile" frameType="OneByHalf">
-                        <TileContent><NumericContent value="{session>/kpis/no_prazo}" valueColor="Good" withMargin="false"/></TileContent>
-                    </GenericTile>
-                    <GenericTile header="Atrasam c/ mat. ou PC" class="spsKpiTile" frameType="OneByHalf">
-                        <TileContent><NumericContent value="{session>/kpis/atrasam_aguardam_pc}" valueColor="Critical" withMargin="false"/></TileContent>
-                    </GenericTile>
-                    <GenericTile header="Dependem de compra" class="spsKpiTile" frameType="OneByHalf">
-                        <TileContent><NumericContent value="{session>/kpis/falta_comprar}" valueColor="Error" withMargin="false"/></TileContent>
-                    </GenericTile>
-                    <GenericTile header="Sem previsão" class="spsKpiTile" frameType="OneByHalf">
-                        <TileContent><NumericContent value="{session>/visaoGeral/semPrev}" withMargin="false"/></TileContent>
-                    </GenericTile>
-                    <GenericTile header="Atraso médio (dias)" class="spsKpiTile" frameType="OneByHalf">
-                        <TileContent><NumericContent value="{session>/visaoGeral/atrasoMedio}" withMargin="false"/></TileContent>
-                    </GenericTile>
+                <HBox class="spsKpiGrid sapUiSmallMarginBottom">
+                    <VBox id="kpiVisaoPas" class="spsKpiCard spsKpiClick">
+                        <Text text="Linhas de pedido (PAs)" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpis/pas}" class="spsKpiValor"/>
+                        <Text text="Abrir no Painel" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox class="spsKpiCard">
+                        <Text text="No prazo (linhas)" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpis/no_prazo}" class="spsKpiValor spsValVerde"/>
+                        <Text text="Entregam até a data" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox class="spsKpiCard">
+                        <Text text="Atrasam c/ material ou PC" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpis/atrasam_aguardam_pc}" class="spsKpiValor spsValAmbar"/>
+                        <Text text="Aguarda PC ou prazo prod." class="spsKpiSub"/>
+                    </VBox>
+                    <VBox class="spsKpiCard">
+                        <Text text="Dependem de compra" class="spsKpiRotulo"/>
+                        <Text text="{session>/kpis/falta_comprar}" class="spsKpiValor spsValVermelho"/>
+                        <Text text="Falta insumo sem PC" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox class="spsKpiCard">
+                        <Text text="Sem previsão" class="spsKpiRotulo"/>
+                        <Text text="{session>/visaoGeral/semPrev}" class="spsKpiValor spsValCinza"/>
+                        <Text text="Insumo sem lead time" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox class="spsKpiCard">
+                        <Text text="Atraso médio (dias)" class="spsKpiRotulo"/>
+                        <Text text="{session>/visaoGeral/atrasoMedio}" class="spsKpiValor"/>
+                        <Text text="Entre os PAs que atrasam" class="spsKpiSub"/>
+                    </VBox>
                 </HBox>
 
                 <Panel headerText="Resumo por mês de entrega (clique em um mês para abrir no Painel de Pedidos)" class="sapUiSmallMarginBottom">

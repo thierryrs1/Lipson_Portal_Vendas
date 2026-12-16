@@ -10,9 +10,10 @@ Portal enxuto reconstruído em **SAP UI5 (via bootstrap `sap_horizon`)** focado 
 
 ## Telas Implementadas (Aba Análise)
 1. **Painel de Pedidos** *(tela inicial principal)*:
-   - KPIs de Prazo clicáveis e KPIs de Valor em R$ (com IPI);
+   - Grid responsivo de 6 colunas para KPIs de **Prazo** (clicáveis com destaque visual do filtro ativo) e KPIs de **Valor em R$ (com IPI)** sem corte de títulos;
    - Filtros por busca, cliente, pedido, mês de entrega e toggle *"Mostrar mais colunas (fila, datas e decisões)"*;
-   - Modal **`[+] Detalhes`** com explosão insumo a insumo do PA (`Consumo`, `Saldo antes → depois`, `Falta e como resolver`, `Insumo completo em`, `Situação`), mensagem pronta para o cliente com cópia em 1 clique e gravação de decisões (*Prioridade do cliente*, *Prioridade geral*, *Data manual*, *Situação do PA*, *Prazo de produção*, *Observação*);
+   - Tabela com cabeçalho fixo (`sticky`), badges separados de situação/validade de lote e programação PCP/etapa da OP;
+   - Modal **`Detalhes`** com explosão insumo a insumo do PA (`Consumo`, `Saldo antes → depois`, `Falta e como resolver`, `Insumo completo em`, `Situação`), mensagem pronta para o cliente com cópia em 1 clique e gravação de decisões (*Prioridade do cliente*, *Prioridade geral*, *Data manual*, *Situação do PA*, *Prazo de produção*, *Observação*);
    - Modal **Mensagens por pedido**, modal **Mudar data do Pedido de Venda**, **Exportar para Excel** e **Relatório para o cliente (Excel)**.
 2. **Visão Geral** (KPIs, alertas, Resumo por Mês de Entrega e Insumos Críticos).
 3. **Resumo de Insumos por Mês** (mapa mensal por necessidade/entrega e falta/compra + Excel).
