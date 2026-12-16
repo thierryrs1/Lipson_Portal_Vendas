@@ -130,7 +130,7 @@ def _completar_importacoes_antigas(s):
     servico._cache.clear()
 
 
-def _audit(s, u, acao, cliente_id=None, **det):
+def _audit(s, u, acao, cliente_id=None, /, **det):
     s.add(db.Auditoria(usuario_id=u.id, cliente_id=cliente_id, acao=acao,
                        detalhe=json.dumps(det, ensure_ascii=False, default=str)))
 
@@ -987,7 +987,7 @@ def resolver_pendente(cid: int, did: int, dados: dict = Body(...), u=Depends(usu
         d.entrega_pdv = nova
     else:
         s.delete(d)
-    _audit(s, u, "decisao_pendente", cid, decisao=did, acao=dados.get("acao"))
+    _audit(s, u, "decisao_pendente", cid, decisao=did, resolucao=dados.get("acao"))
     s.commit()
     servico.invalidar(cid)
     return {"ok": True}
