@@ -1,11 +1,12 @@
-# Portal Análise de Carteira — SPS (SAP UI5 Bootstrap)
+# Portal Análise de Carteira — SPS (SAP UI5 Bootstrap + 100% SAP HANA)
 
-Portal enxuto reconstruído em **SAP UI5 (via bootstrap `sap_horizon`)** focado exclusivamente no módulo de **Análise de Carteira** (primeira onda do projeto), preservando 100% do motor MRP em níveis (regras R1 a R8), leitura paralela em memória direto no **SAP HANA** (`hdbcli` — sem geração intermediária de Excel) e autenticação/gravação via **Service Layer** do SAP Business One.
+Portal enxuto reconstruído em **SAP UI5 (via bootstrap `sap_horizon`)** focado exclusivamente no módulo de **Análise de Carteira** (primeira onda do projeto), preservando 100% do motor MRP em níveis (regras R1 a R8), leitura paralela em memória direto no **SAP HANA** (`hdbcli` — sem geração intermediária de Excel), **persistência 100% no SAP HANA** (schema `"SPSPortalMateriais"`, sem dependência de SQLite) e autenticação/gravação via **Service Layer** do SAP Business One.
 
 ## Estrutura Enxuta do Projeto
-- `backend/`: API FastAPI enxuta e motor MRP (`app/motor/`), autenticação via Service Layer, conector HANA paralelo em memória (`sap_conector.py` + `_WbMemoria` em `carga_sap.py`) e cache multinível em memória (entradas descompactadas + cálculo MRP global pré-aquecido no startup + JSON limpo por cliente para troca instantânea).
+- `backend/`: API FastAPI enxuta e motor MRP (`app/motor/`), persistência nativa no SAP HANA via `sqlalchemy-hana` + `hdbcli` (`app/db.py`, `app/hana_relatorios.py`), autenticação via Service Layer, conector HANA paralelo em memória (`sap_conector.py` + `_WbMemoria` em `carga_sap.py`) e cache multinível em memória (entradas descompactadas + cálculo MRP global pré-aquecido no startup + JSON limpo por cliente para troca instantânea).
 - `frontend/`: Aplicação SAP UI5 Bootstrap (`index.html`, `manifest.json`, `Component.js`, `app.js`, `view/Main.view.xml`, `view/fragments/GrupoAnalise.fragment.xml` e Controllers), com toda a lógica centralizada em `app.js` (`window.PortalApp`).
 - `sap/consultas/`: Apenas as **13 consultas SQL** essenciais do motor MRP da Análise de Carteira (`PEDIDOS`, `OP_POSICOES`, `OP_COMPONENTES`, `ESTRUTURA`, `COMPRAS`, `ITENS`, `LEAD_TIME`, `DEPOSITOS`, `ESTOQUE`, `EMPENHO`, `ITEM_DEPOSITO`, `CODIGO_CLIENTE`, `CLIENTES`).
+- `sap/DDL_PORTAL_HANA.sql`: Script DDL único do **SAP HANA** (`CREATE COLUMN TABLE`, índices e triggers no schema `"SPSPortalMateriais"`) contendo todas as 42 tabelas operacionais/históricas do Portal + 3 tabelas analíticas abertas (`mrp_resultado_painel`, `mrp_resultado_insumos`, `mrp_resultado_explosao`) atualizadas automaticamente para relatórios SQL / BI / Crystal Reports.
 - `servico_node/`: Instalador de Serviço do Windows via Node.js (`node-windows`) na porta `8014`.
 
 ## Telas Implementadas (Aba Análise)

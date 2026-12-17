@@ -88,7 +88,7 @@ def _startup():
         except Exception:                    # noqa: BLE001
             s.rollback()
         try:                                 # WEB44: cliente de apoio "CARGA" (simulação) sem grupo, usuário nem carteira → inativo
-            c0 = s.scalar(select(db.Cliente).where(db.Cliente.nome == "CARGA", db.Cliente.ativo.is_(True)))
+            c0 = s.scalar(select(db.Cliente).where(db.Cliente.nome == "CARGA", db.Cliente.ativo == True))  # noqa: E712
             if c0 is not None and not c0.grupo_economico \
                     and s.scalar(select(db.usuario_cliente.c.usuario_id).where(db.usuario_cliente.c.cliente_id == c0.id).limit(1)) is None \
                     and s.scalar(select(db.Importacao.id).where(db.Importacao.cliente_id == c0.id).limit(1)) is None:
@@ -620,6 +620,8 @@ def _importar_carga_sap(lido, conteudos, data_base, observacao, u, s, host=None)
     _audit(s, u, "importacao_carga_sap", None, importacao=g.id, arquivo=nome_arq, clientes=len(ids))
     s.commit()
     _foto_material(s, g, "CARGA SAP", u.id)
+    from . import hana_relatorios
+    hana_relatorios.disparar_snapshot_async(g.id)
     avisos = list(lido["avisos"]) + av_plan
     avisos.insert(0, f"Clientes da carga: {len(ids)} — ligados {len(ligados)}, criados {len(criados)}.")
     avisos[1:1] = apoio + [f"Ligado: {x}" for x in ligados] + [f"Criado no portal: {x} — confira o nome e libere para os planejadores em Clientes e Usuários." for x in criados]
@@ -660,7 +662,7 @@ def _comprador_lipson_do_sap(s, u, cl: dict | None) -> list[str]:
     if not cl or not cl.get("codigo"):
         return []
     ant = db.ler_config(s, "comprador_lipson") or {}
-    us = s.scalar(select(db.Usuario).where(db.Usuario.codigo_sap == str(cl["codigo"]), db.Usuario.ativo.is_(True)))
+    us = s.scalar(select(db.Usuario).where(db.Usuario.codigo_sap == str(cl["codigo"]), db.Usuario.ativo == True))  # noqa: E712
     novo = dict(codigo=str(cl["codigo"]), nome=cl.get("nome") or "", usuario_id=us.id if us else None, usuario=us.nome if us else None)
     db.gravar_config(s, "comprador_lipson", novo)
     if us is None:
@@ -684,7 +686,7 @@ def _planejadores_do_sap(s, u, plan: dict, ids: dict) -> list[str]:
                 por_cod.setdefault(str(x["codigo"]).strip(), set()).add(ids[rotulo])
                 nomes[str(x["codigo"]).strip()] = x.get("nome") or ""
     av, usados = [], set()
-    for us in s.scalars(select(db.Usuario).where(db.Usuario.perfil == "PLANEJADOR", db.Usuario.ativo.is_(True))):
+    for us in s.scalars(select(db.Usuario).where(db.Usuario.perfil == "PLANEJADOR", db.Usuario.ativo == True)):  # noqa: E712
         cod = (us.codigo_sap or "").strip()
         if not cod:
             continue

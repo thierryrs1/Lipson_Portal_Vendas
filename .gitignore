@@ -10,5 +10,6 @@ servico_node/*.log
 .venv/
 venv/
 .pytest_cache/
+node_modules/
 servico_node/node_modules/
 servico_node/daemon/

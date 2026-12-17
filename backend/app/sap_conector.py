@@ -440,7 +440,7 @@ def sincronizar(s, origem="MANUAL", usuario_id=None, so_testar=False) -> dict:
         from . import carga_sap
         from .main import _importar_carga_sap
         u = s.get(db.Usuario, usuario_id or c.get("usuario_portal_id")) or \
-            s.scalar(select(db.Usuario).where(db.Usuario.perfil == "ADMIN", db.Usuario.ativo.is_(True)).limit(1))
+            s.scalar(select(db.Usuario).where(db.Usuario.perfil == "ADMIN", db.Usuario.ativo == True).limit(1))  # noqa: E712
         hoje = dt.date.today()
         nome = f"SAP_{c['modo']}_{dt.datetime.now():%Y-%m-%d_%H%M}"
         pacote_mem = {"_dados_memoria": dados, "_colunas": c.get("_colunas") or {}}

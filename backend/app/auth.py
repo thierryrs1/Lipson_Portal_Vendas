@@ -84,7 +84,7 @@ def exige_admin(u: db.Usuario = Depends(usuario_atual)) -> db.Usuario:
 
 
 def clientes_permitidos(u: db.Usuario, s) -> list[db.Cliente]:
-    q = select(db.Cliente).where(db.Cliente.ativo.is_(True)).order_by(db.Cliente.nome)
+    q = select(db.Cliente).where(db.Cliente.ativo == True).order_by(db.Cliente.nome)  # noqa: E712
     todos = list(s.scalars(q))
     if u.perfil in VEEM_TODOS or u.acesso_geral:      # PCP programa, gestor e comprador veem todos
         return todos

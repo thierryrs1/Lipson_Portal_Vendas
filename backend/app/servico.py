@@ -17,7 +17,8 @@ from .motor.visoes import extrato, impacto, pedidos_compra
 from .motor import textos
 
 _cache: dict = {}
-_entradas_cache: dict[int, dict] = {}   # cache em memória de Importacao.get_entradas() (evita zlib+json de 2.1MB a cada troca)
+_entradas_cache: dict[int, dict] = {}   # cache em memória de Importacao.get_entradas()
+_marca_cache: dict[int, str] = {}       # cache da marca global por carga_id (evita 5 round-trips de rede ao HANA em cada troca)
 _lock = threading.Lock()
 _calc_travas: dict = {}          # uma trava por cálculo: quem chega enquanto outro calcula espera e usa o resultado
 
@@ -83,15 +84,26 @@ def base_da_carga(imp: db.Importacao, s):
             return imp, e, sorted(set(e["clientes_ids"].values()) | {imp.cliente_id})
         return imp, e, [imp.cliente_id]
     rid = e["ref"]
-    with _lock:
-        eg_cached = _entradas_cache.get(rid)
-    if eg_cached is not None:
-        # Evita SELECT do blob entradas (2.1 MB) no SQLite quando a carga global já está em memória
-        g = s.get(db.Importacao, rid)
-        eg = eg_cached
+    if rid in _entradas_cache:
+        # Evita SELECT do blob entradas (2.1 MB) no HANA/SQLite quando a carga global já está em memória
+        class _ImpRefLeve:
+            def __init__(self, gid, cid, dbase):
+                self.id = gid
+                self.cliente_id = cid
+                self.data_base = dbase
+            def get_entradas(self):
+                return _entradas_cache[rid]
+        eg = _entradas_cache[rid]
+        meta_g = _entradas_cache.get(f"meta_{rid}")
+        if meta_g is None:
+            row_g = s.execute(select(db.Importacao.id, db.Importacao.cliente_id, db.Importacao.data_base).where(db.Importacao.id == rid)).first()
+            meta_g = (row_g[0], row_g[1], row_g[2]) if row_g else (rid, imp.cliente_id, imp.data_base)
+            _entradas_cache[f"meta_{rid}"] = meta_g
+        g = _ImpRefLeve(*meta_g)
     else:
         g = s.get(db.Importacao, rid)
         eg = _get_entradas_mem(g)
+        _entradas_cache[f"meta_{rid}"] = (g.id, g.cliente_id, g.data_base)
     ids = sorted(set((eg.get("clientes_ids") or {}).values()) | {imp.cliente_id, g.cliente_id})
     return g, eg, ids
 
@@ -307,8 +319,13 @@ def _tem_conteudo(d):
 
 def invalidar(cliente_id: int, so_simulacao: bool = False):
     with _lock:
+        if not so_simulacao:
+            _marca_cache.clear()
         for k in [k for k in _cache if (k[0] == cliente_id and (not so_simulacao or len(k) > 2)) or k[0] == "json_resp"]:
             _cache.pop(k, None)
+    if not so_simulacao and db.USANDO_HANA:
+        from . import hana_relatorios
+        hana_relatorios.disparar_snapshot_async()
 
 
 def resultado(imp: db.Importacao, s, ops=None) -> dict:
@@ -341,10 +358,14 @@ def calculo_global(imp: db.Importacao, s, ops=None, prog_extra=None) -> dict:
         return resultado(imp, s, ops)
     if True:
         g, _eg, cids = base_da_carga(imp, s)
-        marca = hashlib.sha1(json.dumps([decisoes_gravadas(cids, s), ajustes_pc(cids, s), _ajustes_insumo(cids, s), ops,
-                                         [(p["pa"], p["pedido"], p["entrega_pdv"], p["ocorrencia"], p["data_programada"], p.get("data_inicio")) for p in programacoes(cids, s)],
-                                         sorted(s.scalars(select(db.MaterialEstado.chave).where(db.MaterialEstado.situacao.in_(("EM CASA", "COMPLETO COM PC")))))],
-                                        sort_keys=True, default=str).encode()).hexdigest()
+        marca = None if ops is not None else _marca_cache.get(g.id)
+        if marca is None:
+            marca = hashlib.sha1(json.dumps([decisoes_gravadas(cids, s), ajustes_pc(cids, s), _ajustes_insumo(cids, s), ops,
+                                             [(p["pa"], p["pedido"], p["entrega_pdv"], p["ocorrencia"], p["data_programada"], p.get("data_inicio")) for p in programacoes(cids, s)],
+                                             sorted(s.scalars(select(db.MaterialEstado.chave).where(db.MaterialEstado.situacao.in_(("EM CASA", "COMPLETO COM PC")))))],
+                                            sort_keys=True, default=str).encode()).hexdigest()
+            if ops is None:
+                _marca_cache[g.id] = marca
         chave = ("carga", g.id, marca)
         with _lock:
             glob = _cache.get(chave)

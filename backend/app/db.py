@@ -1,28 +1,68 @@
-"""Banco de dados do portal (SQLite por padrão; troca para PostgreSQL via PORTAL_DB_URL)."""
+"""Banco de dados do portal (SAP HANA em SPSPortalMateriais via .env, com fallback para SQLite/PostgreSQL via PORTAL_DB_URL)."""
 from __future__ import annotations
 
 import datetime as dt
 import json
 import os
 import zlib
+from urllib.parse import quote_plus
 
 from sqlalchemy import (Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Table,
                         Text, UniqueConstraint, create_engine, event)
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
+from sqlalchemy.sql import quoted_name
+
+# Carrega o .env da raiz do PORTAL_UI5 antes de montar o engine
+_RAIZ_ENV = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".env"))
+if os.path.isfile(_RAIZ_ENV):
+    try:
+        from dotenv import load_dotenv
+        load_dotenv(_RAIZ_ENV, override=False)
+    except Exception:                        # noqa: BLE001
+        pass
 
 DATA_DIR = os.environ.get("PORTAL_DATA", os.path.join(os.path.dirname(__file__), "..", "dados"))
 os.makedirs(DATA_DIR, exist_ok=True)
-DB_URL = os.environ.get("PORTAL_DB_URL", "sqlite:///" + os.path.abspath(os.path.join(DATA_DIR, "portal.db")))
+PORTAL_HANA_SCHEMA = os.environ.get("PORTAL_HANA_SCHEMA", "SPSPortalMateriais").strip()
 
-# WEB52 (robô de carga): com 17 pessoas ao mesmo tempo o limite padrão (5 + 10 conexões, espera de 30 s) esgotava e a tela dava erro.
-engine = create_engine(DB_URL, connect_args={"check_same_thread": False, "timeout": 60} if DB_URL.startswith("sqlite") else {},
-                       pool_size=20, max_overflow=40, pool_timeout=120)
+
+def _montar_db_url() -> str:
+    if os.environ.get("PORTAL_DB_URL"):
+        return os.environ["PORTAL_DB_URL"]
+    ip = (os.environ.get("DB_IP") or "").strip()
+    usr = (os.environ.get("DB_USER") or "").strip()
+    pwd = os.environ.get("DB_PASS") or ""
+    port = (os.environ.get("DB_PORT") or "30015").strip()
+    if ip and usr and PORTAL_HANA_SCHEMA:
+        return f"hana://{quote_plus(usr)}:{quote_plus(pwd)}@{ip}:{port}"
+    return "sqlite:///" + os.path.abspath(os.path.join(DATA_DIR, "portal.db"))
+
+
+DB_URL = _montar_db_url()
+USANDO_HANA = DB_URL.startswith("hana://")
+
+# WEB52: pool dimensionado para múltiplos usuários simultâneos + pré-verificação de conexão (pool_pre_ping) para sessões HANA
+engine = create_engine(
+    DB_URL,
+    connect_args={"check_same_thread": False, "timeout": 60} if DB_URL.startswith("sqlite") else {},
+    pool_size=15 if USANDO_HANA else 20,
+    max_overflow=30 if USANDO_HANA else 40,
+    pool_timeout=120,
+    pool_pre_ping=True,
+    pool_recycle=1800 if USANDO_HANA else -1,
+)
 if DB_URL.startswith("sqlite"):
     @event.listens_for(engine, "connect")
     def _pragmas(conn, _):
         cur = conn.cursor()
         cur.execute("PRAGMA journal_mode=WAL")
         cur.execute("PRAGMA foreign_keys=ON")
+        cur.close()
+elif USANDO_HANA:
+    @event.listens_for(engine, "connect")
+    def _set_hana_schema(conn, _):
+        cur = conn.cursor()
+        cur.execute(f'SET SCHEMA "{PORTAL_HANA_SCHEMA}"')
         cur.close()
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
@@ -701,7 +741,22 @@ class Auditoria(Base):
     detalhe = Column(Text)
 
 
+def _aplicar_aspas_hana():
+    """No SAP HANA, identificadores minúsculos criados entre aspas ("clientes", "id"...) precisam ser sempre citados."""
+    for tbl in Base.metadata.tables.values():
+        tbl.name = quoted_name(str(tbl.name), quote=True)
+        for col in tbl.columns:
+            col.name = quoted_name(str(col.name), quote=True)
+
+
+if USANDO_HANA:
+    _aplicar_aspas_hana()
+
+
 def criar_tabelas():
+    if USANDO_HANA:
+        # As tabelas e triggers do SAP HANA já foram criadas pelo DDL_PORTAL_HANA.sql no schema SPSPortalMateriais
+        return
     Base.metadata.create_all(engine)
     _migrar()
     _imutaveis()

@@ -7,3 +7,4 @@ openpyxl>=3.1
 pillow>=10
 python-dotenv>=1.0
 hdbcli>=2.20
+sqlalchemy-hana>=5.0
