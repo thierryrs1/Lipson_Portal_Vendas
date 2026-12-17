@@ -101,6 +101,20 @@ def _startup():
             s.commit()
     from . import sap_conector
     sap_conector.iniciar_agendador()     # busca automática no SAP (só roda quando a TI ativar a conexão)
+    import threading
+    threading.Thread(target=_aquecer_cache_inicial, daemon=True).start()
+
+
+def _aquecer_cache_inicial():
+    """Pré-calcula a última carga SAP global em background ao iniciar o serviço para a 1ª troca de cliente ser instantânea."""
+    try:
+        with db.SessionLocal() as s:
+            tec = s.scalar(select(db.Cliente).where(db.Cliente.nome == servico.CARGA_GLOBAL))
+            g0 = s.scalar(select(db.Importacao).where(db.Importacao.cliente_id == tec.id).order_by(db.Importacao.id.desc()).limit(1)) if tec else None
+            if g0 is not None:
+                servico.calculo_global(g0, s, None)
+    except Exception:                    # noqa: BLE001
+        pass
 
 
 def _completar_importacoes_antigas(s):
@@ -708,21 +722,29 @@ class ImportacaoTodos:
         self.usuario, self.arquivo_nome, self.avisos, self.observacao = base.usuario, base.arquivo_nome, None, base.observacao
 
     def get_entradas(self):
-        return dict(self._b.get_entradas(), cliente_carga=sorted(self._nomes), todos=True)
+        eb = servico._get_entradas_mem(self._b)
+        return dict(ref=eb.get("ref") or self._b.id, cliente_carga=sorted(self._nomes), todos=True)
 
 
 def _todos(u, s) -> ImportacaoTodos:
-    """Clientes que o usuário vê, pela última importação de cada um (só os da carga SAP)."""
-    nomes, mapa, base = set(), {}, None
-    for c in clientes_permitidos(u, s):
-        imp = s.scalar(select(db.Importacao).where(db.Importacao.cliente_id == c.id).order_by(db.Importacao.id.desc()).limit(1))
-        e = imp.get_entradas() if imp else {}
-        if imp is None or "ref" not in e:
+    """Clientes que o usuário vê, pela última importação de cada um (só os da carga SAP) — em 1 única query sem ler blobs pesados."""
+    from sqlalchemy import func
+    permitidos = clientes_permitidos(u, s)
+    if not permitidos:
+        raise HTTPException(404, "Nenhum cliente com carga SAP importada.")
+    cids = [c.id for c in permitidos]
+    sub = select(func.max(db.Importacao.id)).where(db.Importacao.cliente_id.in_(cids)).group_by(db.Importacao.cliente_id)
+    ultimas = list(s.scalars(select(db.Importacao).where(db.Importacao.id.in_(sub))))
+    nomes, mapa, base, base_ref = set(), {}, None, -1
+    for imp in ultimas:
+        e = servico._get_entradas_mem(imp)
+        if "ref" not in e:
             continue
-        if base is None or imp.get_entradas()["ref"] > base.get_entradas()["ref"] or (imp.get_entradas()["ref"] == base.get_entradas()["ref"] and imp.id > base.id):
-            base = imp
+        r = e["ref"]
+        if base is None or r > base_ref or (r == base_ref and imp.id > base.id):
+            base, base_ref = imp, r
         nomes.add(e["cliente_carga"])
-        mapa[e["cliente_carga"]] = c.id
+        mapa[e["cliente_carga"]] = imp.cliente_id
     if base is None:
         raise HTTPException(404, "Nenhum cliente com carga SAP importada.")
     return ImportacaoTodos(base, nomes, mapa)
@@ -774,12 +796,26 @@ def _ops(u, imp, s):
 @app.get("/api/importacoes/{iid}/resultado")
 def resultado(iid: int, u=Depends(usuario_atual), s=Depends(get_db)):
     imp = _imp(iid, u, s)
-    out = com_cliente_id(servico.publico(servico.resultado(imp, s, _ops(u, imp, s))), imp)
+    ops = _ops(u, imp, s)
     from .rotas_gestor import classe_mes, dia_corte
     corte = dia_corte(s)
+    res_raw = servico.resultado(imp, s, ops)
+    ve_todos = (u.perfil in VEEM_TODOS_ or bool(u.acesso_geral))
+
+    # Cache de resposta JSON já limpa e mascarada: trocar de cliente e voltar responde em ~1 ms
+    if ops is None:
+        escopo_usr = "ALL" if ve_todos else f"U{u.id}"
+        nomes_chave = tuple(getattr(imp, "_nomes", ())) if iid == 0 else ()
+        chave_resp = ("json_resp", iid, nomes_chave, res_raw.get("_chave_cache"), corte, escopo_usr)
+        with servico._lock:
+            pronto = servico._cache.get(chave_resp)
+        if pronto is not None:
+            return Response(pronto, media_type="application/json", headers={"x-portal-limpo": "1"})
+
+    out = com_cliente_id(servico.publico(res_raw), imp)
     out["dia_corte_risco"] = corte
     out["painel"] = [dict(p, classe_mes=c, risco_motivo=m) for p in out.get("painel") or [] for c, m in [classe_mes(p, corte)]]
-    if u.perfil not in VEEM_TODOS_ and not u.acesso_geral and isinstance(out.get("impacto"), dict):
+    if not ve_todos and isinstance(out.get("impacto"), dict):
         # "Priorizando…" e "Pioraram/Melhoraram" só com as linhas que o planejador vê (não a carteira de todos os clientes)
         from .motor.visoes import resumo_impacto
         meus = {p["ordem_pa"] for p in out.get("painel") or []}
@@ -787,6 +823,22 @@ def resultado(iid: int, u=Depends(usuario_atual), s=Depends(get_db)):
         out["impacto"] = dict(out["impacto"], linhas=lin, resumo=resumo_impacto(lin))
     out["importacao"] = dict(id=imp.id, data_base=imp.data_base.isoformat(), criado_em=imp.criado_em.isoformat(timespec="minutes"),
                              usuario=imp.usuario.nome, arquivo=imp.arquivo_nome, avisos=(imp.avisos or "").split("\n") if imp.avisos else [])
+
+    if ops is None:
+        from .mascara import de_usuario
+        dados_limpos = out
+        m_ = de_usuario(u, s)
+        if m_ is not None:
+            dados_limpos = m_.aplica(dados_limpos)
+        corpo_json = json.dumps(_limpa.tudo(dados_limpos, _limpa.re_clientes()), ensure_ascii=False, default=str).encode("utf-8")
+        with servico._lock:
+            resps = [k for k in servico._cache if k[0] == "json_resp"]
+            if len(resps) > 80:
+                for k in resps[:40]:
+                    servico._cache.pop(k, None)
+            servico._cache[chave_resp] = corpo_json
+        return Response(corpo_json, media_type="application/json", headers={"x-portal-limpo": "1"})
+
     return out
 
 

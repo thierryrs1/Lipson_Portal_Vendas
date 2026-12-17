@@ -17,6 +17,7 @@ from .motor.visoes import extrato, impacto, pedidos_compra
 from .motor import textos
 
 _cache: dict = {}
+_entradas_cache: dict[int, dict] = {}   # cache em memória de Importacao.get_entradas() (evita zlib+json de 2.1MB a cada troca)
 _lock = threading.Lock()
 _calc_travas: dict = {}          # uma trava por cálculo: quem chega enquanto outro calcula espera e usa o resultado
 
@@ -52,6 +53,23 @@ def calcular_com_entradas(g: db.Importacao, s, entradas: dict, ops=None) -> dict
         _troca.v = None
 
 
+def _get_entradas_mem(imp: db.Importacao) -> dict:
+    iid = getattr(imp, "id", None)
+    if not iid:
+        return imp.get_entradas()
+    with _lock:
+        e = _entradas_cache.get(iid)
+    if e is not None:
+        return e
+    e = imp.get_entradas()
+    with _lock:
+        if len(_entradas_cache) > 80:
+            for k in sorted(_entradas_cache)[:-40]:
+                _entradas_cache.pop(k, None)
+        _entradas_cache[iid] = e
+    return e
+
+
 def base_da_carga(imp: db.Importacao, s):
     """Importação de cliente que aponta para a carga SAP global -> (importação global, entradas globais, ids dos clientes).
     Importação normal -> (ela mesma, entradas dela, [cliente])."""
@@ -59,13 +77,21 @@ def base_da_carga(imp: db.Importacao, s):
     if tv is not None and imp.id == tv[0]:
         e = tv[1]
         return imp, e, sorted(set((e.get("clientes_ids") or {}).values()) | {imp.cliente_id})
-    e = imp.get_entradas()
+    e = _get_entradas_mem(imp)
     if "ref" not in e:
         if e.get("clientes_ids"):        # a própria importação global da carga SAP: vale o que foi gravado em todos os clientes
             return imp, e, sorted(set(e["clientes_ids"].values()) | {imp.cliente_id})
         return imp, e, [imp.cliente_id]
-    g = s.get(db.Importacao, e["ref"])
-    eg = g.get_entradas()
+    rid = e["ref"]
+    with _lock:
+        eg_cached = _entradas_cache.get(rid)
+    if eg_cached is not None:
+        # Evita SELECT do blob entradas (2.1 MB) no SQLite quando a carga global já está em memória
+        g = s.get(db.Importacao, rid)
+        eg = eg_cached
+    else:
+        g = s.get(db.Importacao, rid)
+        eg = _get_entradas_mem(g)
     ids = sorted(set((eg.get("clientes_ids") or {}).values()) | {imp.cliente_id, g.cliente_id})
     return g, eg, ids
 
@@ -281,14 +307,14 @@ def _tem_conteudo(d):
 
 def invalidar(cliente_id: int, so_simulacao: bool = False):
     with _lock:
-        for k in [k for k in _cache if k[0] == cliente_id and (not so_simulacao or len(k) > 2)]:
+        for k in [k for k in _cache if (k[0] == cliente_id and (not so_simulacao or len(k) > 2)) or k[0] == "json_resp"]:
             _cache.pop(k, None)
 
 
 def resultado(imp: db.Importacao, s, ops=None) -> dict:
     """Resultado calculado (com cache). ops = rascunho do modo simulação, se houver.
     Carga SAP: calcula a carga inteira (todos os clientes juntos) e devolve só as linhas deste cliente."""
-    e_ = imp.get_entradas()
+    e_ = _get_entradas_mem(imp)
     if "ref" in e_:
         return filtrar(calculo_global(imp, s, ops), e_["cliente_carga"])
     if e_.get("clientes_ids"):                   # a importação global da carga SAP: mesmo cache (com a marca das decisões)
@@ -299,6 +325,7 @@ def resultado(imp: db.Importacao, s, ops=None) -> dict:
         if chave in _cache:
             return _cache[chave]
     out = _calcular(imp, s, ops)
+    out["_chave_cache"] = chave
     with _lock:
         _cache[chave] = out
     return out
@@ -307,7 +334,7 @@ def resultado(imp: db.Importacao, s, ops=None) -> dict:
 def calculo_global(imp: db.Importacao, s, ops=None, prog_extra=None) -> dict:
     """Resultado SEM recorte: a carga SAP inteira (todos os clientes) ou a carteira da planilha.
     prog_extra = programação hipotética (prévia do PCP) — não vai para o cache."""
-    e_ = imp.get_entradas()
+    e_ = _get_entradas_mem(imp)
     if prog_extra is not None:
         return _calcular(imp, s, ops, prog_extra)
     if "ref" not in e_ and not e_.get("clientes_ids"):
@@ -330,6 +357,7 @@ def calculo_global(imp: db.Importacao, s, ops=None, prog_extra=None) -> dict:
                     glob = _cache.get(chave)
                 if glob is None:
                     glob = _calcular(imp, s, ops)
+                    glob["_chave_cache"] = chave
                     with _lock:
                         velhas = [k for k in _cache if k[0] == "carga" and k[1] == g.id]
                         for k in velhas[:-6]:
@@ -349,9 +377,9 @@ def _calcular(imp, s, ops, prog_extra=None):
     out["ignorar_origem"] = "planilha" if _e.get("ignorar") is not None else "cadastro"
     _enriquecer_carga_sap(out, _e)
     _programacao_no_painel(out, res, ent, ids, s, _c)
-    _rastreio_pcp(out, res, ent, _e.get("fornecedores") or {})
     alertas.anexar_carga(out, _e)
     _separar_ops_granel(out, _e)
+    out["_marca"] = hashlib.sha1(json.dumps([imp.id, getattr(_g, "id", 0), len(out.get("painel") or [])], default=str).encode()).hexdigest()[:12]
     out["_res"] = res      # objeto do motor (extrato sob demanda) — não vai para o JSON
     out["simulacao"] = ops is not None
     return out

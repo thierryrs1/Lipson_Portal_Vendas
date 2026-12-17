@@ -29,6 +29,16 @@ window.PortalApp = (function () {
     ];
 
     var MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+    var _cacheCarteiras = {};
+
+    function invalidarCacheClientes(cid) {
+        if (cid !== undefined && cid !== null) {
+            delete _cacheCarteiras[String(cid)];
+            delete _cacheCarteiras["0"];
+        } else {
+            _cacheCarteiras = {};
+        }
+    }
 
     function fmtData(iso) {
         if (!iso) { return "—"; }
@@ -291,28 +301,7 @@ window.PortalApp = (function () {
                 alertaLoteState = "Warning";
             }
 
-            var insumosDetalhe = (p.insumos || []).map(function (ins) {
-                var como = "atendido";
-                if (Number(ins.falta) > 0) {
-                    var acoes = ["falta " + fmtNum(ins.falta) + " " + (ins.um || "")];
-                    var ehLip = String(mapaDono[ins.codigo] || "").toUpperCase() === "LIPSON" || String(ins.codigo || "").indexOf("@LB") > 0 || String(ins.codigo || "").indexOf("@LA") > 0;
-                    if (ehLip) { acoes.push("[LIPSON]"); }
-                    if (Number(ins.pc_cobre) > 0) { acoes.push("antecipar " + fmtNum(ins.pc_cobre)); }
-                    if (Number(ins.comprar) > 0) { acoes.push("comprar " + fmtNum(ins.comprar)); }
-                    como = acoes.join(" · ");
-                }
-                var sepIns = separarCodigoDeposito(ins.codigo);
-                return Object.assign({}, ins, {
-                    _codItem: sepIns.item,
-                    _deposito: sepIns.deposito,
-                    _descLimpa: descLimpa(ins.descricao),
-                    _consumoFmt: fmtNum(ins.necessidade) + " " + (ins.um || ""),
-                    _saldoAntesDepois: fmtNum(ins.saldo_antes) + " → " + fmtNum(ins.saldo_apos),
-                    _comoResolver: como,
-                    _chegaFmt: String(ins.chega_em || "").toUpperCase() === "EM CASA" ? "em casa" : fmtData(ins.chega_em),
-                    _state: Number(ins.falta) > 0 ? "Error" : estadoSituacao(ins.situacao)
-                });
-            });
+            var insumosDetalhe = null; // calculado sob demanda apenas ao clicar em Detalhes da linha
 
             return Object.assign({}, p, {
                 _classeMat: classeMaterialLinha(p),
@@ -333,6 +322,7 @@ window.PortalApp = (function () {
                 _alertaLoteTexto: alertaLoteTexto,
                 _alertaLoteState: alertaLoteState,
                 _state: estadoSituacao(p.situacao),
+                _mapaDonoRef: mapaDono,
                 _insumosDetalhe: insumosDetalhe
             });
         });
@@ -541,6 +531,35 @@ window.PortalApp = (function () {
                 criticos: criticos
             }
         };
+    }
+
+    function prepararInsumosDetalhePA(oLinha) {
+        if (!oLinha) { return []; }
+        if (Array.isArray(oLinha._insumosDetalhe)) { return oLinha._insumosDetalhe; }
+        var mapaDono = oLinha._mapaDonoRef || {};
+        oLinha._insumosDetalhe = (oLinha.insumos || []).map(function (ins) {
+            var como = "atendido";
+            if (Number(ins.falta) > 0) {
+                var acoes = ["falta " + fmtNum(ins.falta) + " " + (ins.um || "")];
+                var ehLip = String(mapaDono[ins.codigo] || "").toUpperCase() === "LIPSON" || String(ins.codigo || "").indexOf("@LB") > 0 || String(ins.codigo || "").indexOf("@LA") > 0;
+                if (ehLip) { acoes.push("[LIPSON]"); }
+                if (Number(ins.pc_cobre) > 0) { acoes.push("antecipar " + fmtNum(ins.pc_cobre)); }
+                if (Number(ins.comprar) > 0) { acoes.push("comprar " + fmtNum(ins.comprar)); }
+                como = acoes.join(" · ");
+            }
+            var sepIns = separarCodigoDeposito(ins.codigo);
+            return Object.assign({}, ins, {
+                _codItem: sepIns.item,
+                _deposito: sepIns.deposito,
+                _descLimpa: descLimpa(ins.descricao),
+                _consumoFmt: fmtNum(ins.necessidade) + " " + (ins.um || ""),
+                _saldoAntesDepois: fmtNum(ins.saldo_antes) + " → " + fmtNum(ins.saldo_apos),
+                _comoResolver: como,
+                _chegaFmt: String(ins.chega_em || "").toUpperCase() === "EM CASA" ? "em casa" : fmtData(ins.chega_em),
+                _state: Number(ins.falta) > 0 ? "Error" : estadoSituacao(ins.situacao)
+            });
+        });
+        return oLinha._insumosDetalhe;
     }
 
     function processarExtratoInsumo(ext, dataBaseIso) {
@@ -900,6 +919,8 @@ window.PortalApp = (function () {
         permissoesMenu: permissoesMenu,
         montarClientesMenu: montarClientesMenu,
         processarCarteiraAtual: processarCarteiraAtual,
+        prepararInsumosDetalhePA: prepararInsumosDetalhePA,
+        invalidarCacheClientes: invalidarCacheClientes,
         processarExtratoInsumo: processarExtratoInsumo,
         gerarMensagensPorPedido: gerarMensagensPorPedido,
         baixarUrl: baixarUrl,
@@ -915,18 +936,39 @@ window.PortalApp = (function () {
         },
 
         // Carteira & Painel de Pedidos
-        obterAtualCliente: function (cid) { return request("/api/clientes/" + cid + "/atual"); },
+        obterAtualCliente: function (cid, forcar) {
+            var k = String(cid);
+            if (!forcar && _cacheCarteiras[k]) {
+                return Promise.resolve(_cacheCarteiras[k]);
+            }
+            return request("/api/clientes/" + cid + "/atual").then(function (res) {
+                var proc = processarCarteiraAtual(res);
+                if (!res || !res.simulacao) {
+                    _cacheCarteiras[k] = proc;
+                }
+                return proc;
+            });
+        },
         salvarDecisaoPainel: function (cid, corpo) {
-            return request("/api/clientes/" + cid + "/decisoes", { method: "PUT", body: JSON.stringify(corpo) });
+            return request("/api/clientes/" + cid + "/decisoes", { method: "PUT", body: JSON.stringify(corpo) }).then(function (r) {
+                invalidarCacheClientes();
+                return r;
+            });
         },
         resolverDecisaoPendente: function (cid, did, acao, entregaNova) {
             return request("/api/clientes/" + cid + "/decisoes/" + did + "/resolver", {
                 method: "POST",
                 body: JSON.stringify({ acao: acao, entrega_nova: entregaNova || null })
+            }).then(function (r) {
+                invalidarCacheClientes();
+                return r;
             });
         },
         alterarDataPV: function (cid, corpo) {
-            return request("/api/clientes/" + cid + "/pedido-venda/data", { method: "POST", body: JSON.stringify(corpo) });
+            return request("/api/clientes/" + cid + "/pedido-venda/data", { method: "POST", body: JSON.stringify(corpo) }).then(function (r) {
+                invalidarCacheClientes();
+                return r;
+            });
         },
 
         // Resumo Mensal, Extrato e Ajustes de PC
@@ -938,19 +980,38 @@ window.PortalApp = (function () {
         },
         listarAjustesPC: function (cid) { return request("/api/clientes/" + cid + "/ajustes-pc"); },
         salvarAjustePC: function (cid, corpo) {
-            return request("/api/clientes/" + cid + "/ajustes-pc", { method: "POST", body: JSON.stringify(corpo) });
+            return request("/api/clientes/" + cid + "/ajustes-pc", { method: "POST", body: JSON.stringify(corpo) }).then(function (r) {
+                invalidarCacheClientes();
+                return r;
+            });
         },
         excluirAjustePC: function (cid, aid) {
-            return request("/api/clientes/" + cid + "/ajustes-pc/" + aid, { method: "DELETE" });
+            return request("/api/clientes/" + cid + "/ajustes-pc/" + aid, { method: "DELETE" }).then(function (r) {
+                invalidarCacheClientes();
+                return r;
+            });
         },
 
         // Simulação, Sugestões e Comparação
         obterSimulacao: function (cid) { return request("/api/clientes/" + cid + "/simulacao"); },
-        iniciarSimulacao: function (cid) { return request("/api/clientes/" + cid + "/simulacao", { method: "POST", body: "{}" }); },
-        gravarSimulacao: function (cid, extra) {
-            return request("/api/clientes/" + cid + "/simulacao/gravar", { method: "POST", body: JSON.stringify(extra || {}) });
+        iniciarSimulacao: function (cid) {
+            return request("/api/clientes/" + cid + "/simulacao", { method: "POST", body: "{}" }).then(function (r) {
+                invalidarCacheClientes(cid);
+                return r;
+            });
         },
-        descartarSimulacao: function (cid) { return request("/api/clientes/" + cid + "/simulacao", { method: "DELETE" }); },
+        gravarSimulacao: function (cid, extra) {
+            return request("/api/clientes/" + cid + "/simulacao/gravar", { method: "POST", body: JSON.stringify(extra || {}) }).then(function (r) {
+                invalidarCacheClientes();
+                return r;
+            });
+        },
+        descartarSimulacao: function (cid) {
+            return request("/api/clientes/" + cid + "/simulacao", { method: "DELETE" }).then(function (r) {
+                invalidarCacheClientes(cid);
+                return r;
+            });
+        },
         obterSugestoesCarteira: function (iid) { return request("/api/importacoes/" + iid + "/sugestoes"); },
         obterHistoricoCliente: function (cid) { return request("/api/clientes/" + cid + "/historico"); },
         compararImportacoes: function (cid, deId, paraId) {

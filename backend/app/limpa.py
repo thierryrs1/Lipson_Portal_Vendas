@@ -76,6 +76,9 @@ def instalar(app):
     @app.middleware("http")
     async def _limpa(request, call_next):
         resp = await call_next(request)
+        if resp.headers.get("x-portal-limpo") == "1":
+            h = {k: v for k, v in resp.headers.items() if k.lower() != "x-portal-limpo"}
+            return Response(b"".join([c async for c in resp.body_iterator]), status_code=resp.status_code, headers=h, media_type="application/json")
         if not request.url.path.startswith("/api/") or "application/json" not in (resp.headers.get("content-type") or ""):
             return resp
         corpo = b"".join([c async for c in resp.body_iterator])

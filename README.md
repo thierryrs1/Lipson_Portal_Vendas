@@ -3,7 +3,7 @@
 Portal enxuto reconstruído em **SAP UI5 (via bootstrap `sap_horizon`)** focado exclusivamente no módulo de **Análise de Carteira** (primeira onda do projeto), preservando 100% do motor MRP em níveis (regras R1 a R8), leitura paralela em memória direto no **SAP HANA** (`hdbcli` — sem geração intermediária de Excel) e autenticação/gravação via **Service Layer** do SAP Business One.
 
 ## Estrutura Enxuta do Projeto
-- `backend/`: API FastAPI enxuta e motor MRP (`app/motor/`), autenticação via Service Layer e conector HANA paralelo em memória (`sap_conector.py` + `_WbMemoria` em `carga_sap.py`).
+- `backend/`: API FastAPI enxuta e motor MRP (`app/motor/`), autenticação via Service Layer, conector HANA paralelo em memória (`sap_conector.py` + `_WbMemoria` em `carga_sap.py`) e cache multinível em memória (entradas descompactadas + cálculo MRP global pré-aquecido no startup + JSON limpo por cliente para troca instantânea).
 - `frontend/`: Aplicação SAP UI5 Bootstrap (`index.html`, `manifest.json`, `Component.js`, `app.js`, `view/Main.view.xml`, `view/fragments/GrupoAnalise.fragment.xml` e Controllers), com toda a lógica centralizada em `app.js` (`window.PortalApp`).
 - `sap/consultas/`: Apenas as **13 consultas SQL** essenciais do motor MRP da Análise de Carteira (`PEDIDOS`, `OP_POSICOES`, `OP_COMPONENTES`, `ESTRUTURA`, `COMPRAS`, `ITENS`, `LEAD_TIME`, `DEPOSITOS`, `ESTOQUE`, `EMPENHO`, `ITEM_DEPOSITO`, `CODIGO_CLIENTE`, `CLIENTES`).
 - `servico_node/`: Instalador de Serviço do Windows via Node.js (`node-windows`) na porta `8014`.

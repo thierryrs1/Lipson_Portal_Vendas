@@ -242,37 +242,57 @@ sap.ui.define([
             }
         },
 
-        _carregarCarteiraAtual: function (cid) {
+        _carregarCarteiraAtual: function (cid, forcar) {
             var that = this;
             var oModel = this._model();
+            var oView = this.getView();
             if (cid === null || cid === undefined || isNaN(cid)) { return; }
+
+            var reqToken = (this._reqClienteToken || 0) + 1;
+            this._reqClienteToken = reqToken;
+
+            if (oView) {
+                oView.setBusyIndicatorDelay(0);
+                oView.setBusy(true);
+            }
 
             if (cid > 0) {
                 window.PortalApp.obterSimulacao(cid).then(function (sim) {
+                    if (that._reqClienteToken !== reqToken) { return; }
                     oModel.setProperty("/simulacao", sim || { ativa: false });
                 }).catch(function () {
+                    if (that._reqClienteToken !== reqToken) { return; }
                     oModel.setProperty("/simulacao", { ativa: false });
                 });
             } else {
                 oModel.setProperty("/simulacao", { ativa: false });
             }
 
-            window.PortalApp.obterAtualCliente(cid).then(function (res) {
-                var proc = window.PortalApp.processarCarteiraAtual(res);
-                Object.keys(proc).forEach(function (k) {
-                    oModel.setProperty("/" + k, proc[k]);
-                });
-                that.onFiltrarPainel();
-                that.onFiltrarInsumos();
-                var sAba = oModel.getProperty("/abaAtual");
+            window.PortalApp.obterAtualCliente(cid, !!forcar).then(function (proc) {
+                if (that._reqClienteToken !== reqToken) { return; }
+                // Atualização atômica em 1 único ciclo de renderização do SAP UI5 (sem 22 re-renders seguidos)
+                var dadosAtuais = oModel.getData();
+                Object.assign(dadosAtuais, proc);
+                oModel.refresh(false);
+                var sAba = oModel.getProperty("/abaAtual") || "painel";
+                if (sAba === "insumos") {
+                    that.onFiltrarInsumos();
+                } else {
+                    that.onFiltrarPainel();
+                }
                 if (["resumo", "extrato", "pedidos", "simulador"].indexOf(sAba) >= 0) {
                     that._carregarDadosDaAba(sAba);
                 }
             }).catch(function () {
+                if (that._reqClienteToken !== reqToken) { return; }
                 var vazio = window.PortalApp.processarCarteiraAtual(null);
-                Object.keys(vazio).forEach(function (k) {
-                    oModel.setProperty("/" + k, vazio[k]);
-                });
+                var dadosAtuais = oModel.getData();
+                Object.assign(dadosAtuais, vazio);
+                oModel.refresh(false);
+            }).finally(function () {
+                if (that._reqClienteToken === reqToken && oView) {
+                    oView.setBusy(false);
+                }
             });
         },
 
@@ -281,8 +301,18 @@ sap.ui.define([
             if (!oItem) { return; }
             var sKey = oItem.getKey();
             localStorage.setItem("sps_cliente_id", sKey);
-            this._model().setProperty("/clienteSelecionado", sKey);
-            this.onLimparFiltrosPainel();
+            var oModel = this._model();
+            var bMais = !!oModel.getProperty("/filtroPainel/verMaisColunas");
+            oModel.getData().clienteSelecionado = sKey;
+            oModel.getData().filtroPainel = {
+                busca: "",
+                grupo: "todos",
+                cliente: "",
+                pedido: "",
+                mes: "",
+                soPriorizados: false,
+                verMaisColunas: bMais
+            };
             this._carregarCarteiraAtual(Number(sKey));
         },
 
@@ -469,7 +499,8 @@ sap.ui.define([
             });
 
             var dlg;
-            (oLinha._insumosDetalhe || []).forEach(function (ins) {
+            var aInsDetalhe = window.PortalApp.prepararInsumosDetalhePA(oLinha);
+            aInsDetalhe.forEach(function (ins) {
                 var oTxtCod = new Text({ text: ins._codItem || window.PortalApp.codItem(ins.codigo) }).addStyleClass("spsMono");
                 var oTxtDep = new Text({ text: ins._deposito || window.PortalApp.codDeposito(ins.codigo) }).addStyleClass("spsDepBadge");
                 var oTxtDesc = new Text({ text: ins._descLimpa || window.PortalApp.descLimpa(ins.descricao) }).addStyleClass("spsTextSmall");
@@ -587,7 +618,7 @@ sap.ui.define([
                                 ]
                             })
                         }),
-                        new Title({ text: "Explosão de Insumos desta Linha (" + (oLinha._insumosDetalhe || []).length + ")", level: "H6", class: "sapUiTinyMarginBottom" }),
+                        new Title({ text: "Explosão de Insumos desta Linha (" + aInsDetalhe.length + ")", level: "H6", class: "sapUiTinyMarginBottom" }),
                         oTblIns
                     ]
                 }),
@@ -1215,6 +1246,7 @@ sap.ui.define([
 
         _posCargaConcluida: function () {
             var that = this;
+            window.PortalApp.invalidarCacheClientes();
             this._carregarSap();
             window.PortalApp.me().then(function (u) {
                 that._aplicarUsuario(u);
@@ -1262,6 +1294,7 @@ sap.ui.define([
         onLogout: function () {
             var oRouter = this.getOwnerComponent().getRouter();
             var oModel = this._model();
+            window.PortalApp.invalidarCacheClientes();
             window.PortalApp.logout().finally(function () {
                 oModel.setProperty("/usuario", null);
                 oRouter.navTo("login", {}, true);
