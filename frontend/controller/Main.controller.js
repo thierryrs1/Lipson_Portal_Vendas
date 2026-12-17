@@ -440,15 +440,19 @@ sap.ui.define([
             }
         },
 
+        _temImportacao: function (iid) {
+            return iid !== null && iid !== undefined && iid !== "";
+        },
+
         onExportarPainelExcel: function () {
             var iid = this._model().getProperty("/importacaoId");
-            if (!iid) { MessageToast.show("Sem carteira ativa."); return; }
+            if (!this._temImportacao(iid)) { MessageToast.show("Sem carteira ativa."); return; }
             window.PortalApp.baixarUrl("/api/importacoes/" + iid + "/exportar/painel");
         },
 
         onBaixarRelatorioCliente: function () {
             var iid = this._model().getProperty("/importacaoId");
-            if (!iid) { MessageToast.show("Sem carteira ativa."); return; }
+            if (!iid || Number(iid) <= 0) { MessageToast.show("Selecione um cliente específico."); return; }
             window.PortalApp.baixarUrl("/api/importacoes/" + iid + "/relatorio-cliente");
         },
 
@@ -750,7 +754,7 @@ sap.ui.define([
         onCarregarResumoMensal: function () {
             var oModel = this._model();
             var iid = oModel.getProperty("/importacaoId");
-            if (!iid) { return; }
+            if (!this._temImportacao(iid)) { return; }
             var base = oModel.getProperty("/resumoMensalDados/base") || "necessidade";
             var valor = oModel.getProperty("/resumoMensalDados/valor") || "necessidade";
             window.PortalApp.obterResumoMensal(iid, base, valor).then(function (r) {
@@ -776,7 +780,7 @@ sap.ui.define([
         onExportarResumoMensalExcel: function () {
             var oModel = this._model();
             var iid = oModel.getProperty("/importacaoId");
-            if (!iid) { return; }
+            if (!this._temImportacao(iid)) { return; }
             var base = oModel.getProperty("/resumoMensalDados/base") || "necessidade";
             var valor = oModel.getProperty("/resumoMensalDados/valor") || "necessidade";
             window.PortalApp.baixarUrl("/api/importacoes/" + iid + "/exportar-resumo-mensal?base=" + base + "&valor=" + valor);
@@ -1000,7 +1004,7 @@ sap.ui.define([
 
         onExportarInsumosExcel: function () {
             var iid = this._model().getProperty("/importacaoId");
-            if (!iid) { return; }
+            if (!this._temImportacao(iid)) { return; }
             window.PortalApp.baixarUrl("/api/importacoes/" + iid + "/exportar/insumos");
         },
 
@@ -1019,7 +1023,7 @@ sap.ui.define([
 
         onExportarPedidosExcel: function () {
             var iid = this._model().getProperty("/importacaoId");
-            if (!iid) { return; }
+            if (!this._temImportacao(iid)) { return; }
             window.PortalApp.baixarUrl("/api/importacoes/" + iid + "/exportar/pedidos");
         },
 
@@ -1063,28 +1067,83 @@ sap.ui.define([
             }
         },
 
-        onCarregarExtratoSelecionado: function () {
+        onSelecionarInsumoExtrato: function (oEvent) {
+            var oItem = oEvent && oEvent.getParameter && oEvent.getParameter("selectedItem");
+            if (oItem && oItem.getKey()) {
+                this._model().setProperty("/extratoDados/codigoSelecionado", oItem.getKey());
+                this.onCarregarExtratoSelecionado();
+            }
+        },
+
+        _resolverCodigoExtrato: function () {
             var oModel = this._model();
-            var iid = oModel.getProperty("/importacaoId");
-            var cod = oModel.getProperty("/extratoDados/codigoSelecionado");
             var insumos = oModel.getProperty("/insumos") || [];
+            var oCb = this.byId("cbExtratoInsumo");
+            var cod = "";
+
+            if (oCb) {
+                var oSelItem = oCb.getSelectedItem && oCb.getSelectedItem();
+                if (oSelItem && oSelItem.getKey()) {
+                    cod = oSelItem.getKey();
+                } else if (oCb.getSelectedKey && oCb.getSelectedKey()) {
+                    cod = oCb.getSelectedKey();
+                } else if (oCb.getValue && oCb.getValue().trim()) {
+                    var sDigitado = oCb.getValue().trim().toLowerCase();
+                    var achado = insumos.filter(function (x) {
+                        var codFull = String(x.codigo || "").toLowerCase();
+                        var codIt = String(x._codItem || "").toLowerCase();
+                        var desc = String(x._descLimpa || x.descricao || "").toLowerCase();
+                        return codFull === sDigitado || codIt === sDigitado || (codIt + " — " + desc) === sDigitado || codFull.indexOf(sDigitado) === 0 || codIt.indexOf(sDigitado) === 0 || desc.indexOf(sDigitado) >= 0;
+                    })[0];
+                    if (achado) {
+                        cod = achado.codigo;
+                    }
+                }
+            }
+
+            if (!cod) {
+                cod = oModel.getProperty("/extratoDados/codigoSelecionado") || "";
+            }
             if ((!cod || !insumos.some(function (x) { return x.codigo === cod; })) && insumos.length > 0) {
                 var comFalta = insumos.filter(function (x) { return !x.ignorado && Number(x.falta_nas_datas) < 0; });
                 cod = (comFalta[0] || insumos[0]).codigo;
-                oModel.setProperty("/extratoDados/codigoSelecionado", cod);
             }
-            if (!iid || !cod) {
+            if (cod) {
+                oModel.setProperty("/extratoDados/codigoSelecionado", cod);
+                if (oCb && oCb.getSelectedKey() !== cod) {
+                    oCb.setSelectedKey(cod);
+                }
+            }
+            return cod;
+        },
+
+        onCarregarExtratoSelecionado: function () {
+            var oModel = this._model();
+            var oPage = this.byId("page_extrato");
+            var iid = oModel.getProperty("/importacaoId");
+            var cod = this._resolverCodigoExtrato();
+
+            if (!this._temImportacao(iid) || !cod) {
                 var vazio = window.PortalApp.processarExtratoInsumo(null, null);
                 vazio.codigoSelecionado = cod || "";
                 oModel.setProperty("/extratoDados", vazio);
                 return;
             }
+
             var dtBase = oModel.getProperty("/importacaoInfo/data_base");
+            if (oPage) {
+                oPage.setBusyIndicatorDelay(0);
+                oPage.setBusy(true);
+            }
             window.PortalApp.obterExtratoInsumo(iid, cod).then(function (ext) {
                 var proc = window.PortalApp.processarExtratoInsumo(ext, dtBase);
                 proc.codigoSelecionado = cod;
                 oModel.setProperty("/extratoDados", proc);
-            }).catch(function (e) { MessageToast.show(e.message); });
+            }).catch(function (e) {
+                MessageToast.show(e.message || "Não foi possível carregar o extrato deste insumo.");
+            }).finally(function () {
+                if (oPage) { oPage.setBusy(false); }
+            });
         },
 
         // ==================== 7. SIMULAR E VER IMPACTO ====================
@@ -1092,7 +1151,7 @@ sap.ui.define([
             var oModel = this._model();
             var iid = oModel.getProperty("/importacaoId");
             var cid = this._cid();
-            if (iid) {
+            if (this._temImportacao(iid)) {
                 window.PortalApp.obterSugestoesCarteira(iid).then(function (r) {
                     oModel.setProperty("/simularDados/sugestoes", (r && r.sugestoes) || []);
                 }).catch(function () {});

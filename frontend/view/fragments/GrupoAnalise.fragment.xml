@@ -623,8 +623,16 @@
 
                 <OverflowToolbar class="sapUiSmallMarginBottom">
                     <Label text="Insumo:"/>
-                    <ComboBox selectedKey="{session>/extratoDados/codigoSelecionado}" items="{session>/insumos}" change="onCarregarExtratoSelecionado" width="500px" placeholder="Escolha ou digite o código / descrição do insumo...">
-                        <core:Item key="{session>codigo}" text="{session>_codItem} [{session>_deposito}] — {session>_descLimpa}"/>
+                    <ComboBox id="cbExtratoInsumo"
+                              selectedKey="{session>/extratoDados/codigoSelecionado}"
+                              items="{session>/insumos}"
+                              showSecondaryValues="true"
+                              filterSecondaryValues="true"
+                              selectionChange="onSelecionarInsumoExtrato"
+                              change="onCarregarExtratoSelecionado"
+                              width="520px"
+                              placeholder="Escolha ou digite o código / descrição do insumo...">
+                        <core:ListItem key="{session>codigo}" text="{session>_codItem} — {session>_descLimpa}" additionalText="{session>_deposito}"/>
                     </ComboBox>
                     <Button text="Consultar" icon="sap-icon://detail-view" type="Emphasized" press="onCarregarExtratoSelecionado"/>
                 </OverflowToolbar>
