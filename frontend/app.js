@@ -797,6 +797,51 @@ window.PortalApp = (function () {
         };
     }
 
+    function processarInsumosVencer(resp) {
+        var itensRaw = (resp && resp.itens) || [];
+        var dias = (resp && resp.dias) || 30;
+        var itens = itensRaw.map(function (x) {
+            var sit = x.situacao || "";
+            var state = sit === "VAI PERDER" ? "Error" : (sit === "GRANEL" ? "None" : "Warning");
+            var um = x.um || "";
+            var dep = x.deposito || (String(x.conta || "").indexOf("@") >= 0 ? String(x.conta).split("@")[1] : "—");
+            var diasVal = (x.dias !== null && x.dias !== undefined) ? (x.dias + (x.dias === 1 ? " dia" : " dias")) : "—";
+            var linhasFmt = (x.linhas || []).map(function (l) {
+                return Object.assign({}, l, {
+                    _pedidoCurto: pedCurto(l.pedido),
+                    _produtoLimpo: descLimpa(l.produto),
+                    _entregaFmt: fmtData(l.entrega),
+                    _progParaFmt: fmtData(l.data_programada),
+                    _pcpState: estadoSituacao(l.pcp)
+                });
+            });
+            return Object.assign({}, x, {
+                _deposito: dep || "—",
+                _descLimpa: descLimpa(x.descricao),
+                _validadeFmt: fmtData(x.validade),
+                _diasFmt: diasVal,
+                _qtdFmt: fmtNum(x.qtd) + (um ? " " + um : ""),
+                _perdeFmt: (sit === "VAI PERDER" && x.perde !== null && x.perde !== undefined) ? (fmtNum(x.perde) + (um ? " " + um : "")) : "—",
+                _consomeFmt: (sit === "USAR ESTE LOTE PRIMEIRO" && x.consumido !== null && x.consumido !== undefined) ? (fmtNum(x.consumido) + (um ? " " + um : "")) : "—",
+                _nPedidos: linhasFmt.length,
+                _state: state,
+                _linhasFmt: linhasFmt
+            });
+        });
+
+        return {
+            dias: dias,
+            itens: itens,
+            itensFiltrados: itens,
+            kpis: {
+                todos: itens.length,
+                perder: itens.filter(function (x) { return x.situacao === "VAI PERDER"; }).length,
+                usar: itens.filter(function (x) { return x.situacao === "USAR ESTE LOTE PRIMEIRO"; }).length,
+                granel: itens.filter(function (x) { return x.situacao === "GRANEL"; }).length
+            }
+        };
+    }
+
     function gerarMensagensPorPedido(painel, nomeCliente, dataBaseIso) {
         var grupos = {};
         (painel || []).forEach(function (p) {
@@ -889,6 +934,17 @@ window.PortalApp = (function () {
                 comparacaoResumo: []
             },
 
+            // Insumos a Vencer
+            vencerDados: {
+                dias: 30,
+                filtroSituacao: "",
+                busca: "",
+                escopoCliente: true,
+                itens: [],
+                itensFiltrados: [],
+                kpis: { todos: 0, perder: 0, usar: 0, granel: 0 }
+            },
+
             // Visão do Gestor
             gestorDados: { clientes: [], meses: [] },
 
@@ -922,6 +978,7 @@ window.PortalApp = (function () {
         prepararInsumosDetalhePA: prepararInsumosDetalhePA,
         invalidarCacheClientes: invalidarCacheClientes,
         processarExtratoInsumo: processarExtratoInsumo,
+        processarInsumosVencer: processarInsumosVencer,
         gerarMensagensPorPedido: gerarMensagensPorPedido,
         baixarUrl: baixarUrl,
 
@@ -1018,7 +1075,11 @@ window.PortalApp = (function () {
             return request("/api/clientes/" + cid + "/comparar?de=" + encodeURIComponent(deId) + "&para=" + encodeURIComponent(paraId));
         },
 
-        // Visão do Gestor
+        // Insumos a Vencer & Visão do Gestor
+        obterInsumosVencer: function (cid) {
+            var qs = (cid && Number(cid) > 0) ? ("?cliente_id=" + encodeURIComponent(cid)) : "";
+            return request("/api/insumos-vencer" + qs);
+        },
         obterGestorResumo: function () { return request("/api/gestor/resumo"); },
 
         // Sincronização SAP HANA

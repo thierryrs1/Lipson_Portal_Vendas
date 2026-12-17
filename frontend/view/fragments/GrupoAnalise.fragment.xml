@@ -956,4 +956,95 @@
         </content>
     </Page>
 
+    <!-- 9. INSUMOS A VENCER (REGRA FEFO) -->
+    <Page id="page_vencer" title="Insumos a vencer">
+        <headerContent>
+            <Button text="Atualizar" icon="sap-icon://refresh" press="onCarregarInsumosVencer"/>
+            <Button text="Exportar para Excel" icon="sap-icon://excel-attachment" type="Emphasized" press="onExportarInsumosVencerExcel"/>
+        </headerContent>
+        <content>
+            <VBox class="sapUiSmallMargin">
+                <MessageStrip
+                    text="Regra FEFO (vence primeiro, sai primeiro) na ordem da fila da carteira (janela de {session>/vencerDados/dias} dias). VAI PERDER = o lote vence antes da necessidade do pedido (quantidade não entra no cálculo e vira perda). USAR ESTE LOTE PRIMEIRO = é consumido a tempo, desde que a produção/separação priorize este lote."
+                    type="Information"
+                    showIcon="true"
+                    class="sapUiSmallMarginBottom"/>
+
+                <!-- 4 KPIs clicáveis (idênticos ao InsumosVencer.tsx) -->
+                <HBox class="spsKpiGrid4 sapUiSmallMarginBottom">
+                    <VBox id="kpiVencTodos" class="spsKpiCard spsKpiClick spsKpiAtivo">
+                        <Text text="Lotes a vencer" class="spsKpiRotulo"/>
+                        <Text text="{session>/vencerDados/kpis/todos}" class="spsKpiValor spsValAzul"/>
+                        <Text text="nos próximos {session>/vencerDados/dias} dias" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox id="kpiVencPerder" class="spsKpiCard spsKpiClick">
+                        <Text text="Vão perder (não dá tempo)" class="spsKpiRotulo"/>
+                        <Text text="{session>/vencerDados/kpis/perder}" class="spsKpiValor spsValVermelho"/>
+                        <Text text="vencem antes do uso" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox id="kpiVencUsar" class="spsKpiCard spsKpiClick">
+                        <Text text="Usar primeiro" class="spsKpiRotulo"/>
+                        <Text text="{session>/vencerDados/kpis/usar}" class="spsKpiValor spsValAmbar"/>
+                        <Text text="avisar separação / pesagem" class="spsKpiSub"/>
+                    </VBox>
+                    <VBox id="kpiVencGranel" class="spsKpiCard spsKpiClick">
+                        <Text text="Granel a vencer" class="spsKpiRotulo"/>
+                        <Text text="{session>/vencerDados/kpis/granel}" class="spsKpiValor spsValCinza"/>
+                        <Text text="semiacabados no prazo curto" class="spsKpiSub"/>
+                    </VBox>
+                </HBox>
+
+                <!-- Barra de filtros -->
+                <OverflowToolbar class="sapUiTinyMarginBottom">
+                    <SearchField width="320px" value="{session>/vencerDados/busca}" placeholder="Buscar código, lote, descrição, cliente ou PA..." liveChange="onFiltrarInsumosVencer" search="onFiltrarInsumosVencer"/>
+                    <CheckBox text="Filtrar apenas pelo cliente selecionado no topo"
+                              visible="{= !${session>/todosClientes} }"
+                              selected="{session>/vencerDados/escopoCliente}"
+                              select="onCarregarInsumosVencer"/>
+                    <Button text="Limpar filtros" icon="sap-icon://clear-filter" press="onLimparFiltrosVencer"/>
+                    <ToolbarSpacer/>
+                    <ObjectStatus text="{= (${session>/vencerDados/itensFiltrados} || []).length + ' lote(s)' }" state="Information"/>
+                </OverflowToolbar>
+
+                <Table id="tblInsumosVencer" items="{session>/vencerDados/itensFiltrados}" sticky="ColumnHeaders" noDataText="Nenhum lote vencendo nos próximos dias para os filtros selecionados." growing="true" growingThreshold="60">
+                    <columns>
+                        <Column width="165px"><Text text="Situação"/></Column>
+                        <Column width="115px"><Text text="Código Item"/></Column>
+                        <Column width="92px"><Text text="Depósito"/></Column>
+                        <Column><Text text="Descrição"/></Column>
+                        <Column width="125px"><Text text="Lote"/></Column>
+                        <Column width="100px" hAlign="Center"><Text text="Validade"/></Column>
+                        <Column width="85px" hAlign="End"><Text text="Prazo"/></Column>
+                        <Column width="110px" hAlign="End"><Text text="Qtd no lote"/></Column>
+                        <Column width="110px" hAlign="End"><Text text="Perde"/></Column>
+                        <Column width="115px" hAlign="End"><Text text="Consome a tempo"/></Column>
+                        <Column width="145px" hAlign="End"><Text text="Pedidos que usam"/></Column>
+                    </columns>
+                    <items>
+                        <ColumnListItem type="Active" vAlign="Middle" press="onAbrirPedidosDoLote">
+                            <cells>
+                                <ObjectStatus text="{session>situacao}" state="{session>_state}"/>
+                                <Text text="{session>item}" class="spsMono"/>
+                                <Text text="{session>_deposito}" class="spsDepBadge"/>
+                                <Text text="{session>_descLimpa}" class="spsTextSmall" maxLines="2"/>
+                                <Text text="{session>lote}" class="spsMono"/>
+                                <Text text="{session>_validadeFmt}" class="spsBoldText"/>
+                                <Text text="{session>_diasFmt}" class="{= (${session>dias} || 999) &lt;= 7 ? 'spsNumRed' : 'spsNumText' }"/>
+                                <Text text="{session>_qtdFmt}" class="spsNumText"/>
+                                <Text text="{session>_perdeFmt}" class="{= ${session>situacao} === 'VAI PERDER' ? 'spsNumRed' : 'spsSubText' }"/>
+                                <Text text="{session>_consomeFmt}" class="{= ${session>situacao} === 'USAR ESTE LOTE PRIMEIRO' ? 'spsNumGreen' : 'spsSubText' }"/>
+                                <HBox justifyContent="End" alignItems="Center">
+                                    <Button text="{= ${session>_nPedidos} + ' pedido(s)' }"
+                                            icon="sap-icon://detail-view"
+                                            type="{= ${session>_nPedidos} > 0 ? 'Default' : 'Transparent' }"
+                                            press="onAbrirPedidosDoLote"/>
+                                </HBox>
+                            </cells>
+                        </ColumnListItem>
+                    </items>
+                </Table>
+            </VBox>
+        </content>
+    </Page>
+
 </core:FragmentDefinition>

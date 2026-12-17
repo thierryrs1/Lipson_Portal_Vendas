@@ -66,6 +66,7 @@
                         <tnt:NavigationListItem text="Insumos e Compras" icon="sap-icon://inventory" key="insumos"/>
                         <tnt:NavigationListItem text="Pedidos de compra" icon="sap-icon://shipping-status" key="pedidos"/>
                         <tnt:NavigationListItem text="Extrato do Insumo" icon="sap-icon://detail-view" key="extrato"/>
+                        <tnt:NavigationListItem text="Insumos a vencer" icon="sap-icon://fob-watch" key="vencer"/>
                         <tnt:NavigationListItem text="Simular e ver impacto" icon="sap-icon://simulate" key="simulador" visible="{session>/menu/podeSimular}"/>
                         <tnt:NavigationListItem text="Visão do Gestor" icon="sap-icon://business-objects-experience" key="gestor" visible="{session>/menu/gestor}"/>
                     </tnt:NavigationListItem>

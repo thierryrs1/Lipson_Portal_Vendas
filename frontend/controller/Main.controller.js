@@ -38,6 +38,7 @@ sap.ui.define([
         "insumos": "page_insumos",
         "pedidos": "page_pedidos",
         "extrato": "page_extrato",
+        "vencer": "page_vencer",
         "simulador": "page_simulador",
         "gestor": "page_gestor"
     };
@@ -75,7 +76,11 @@ sap.ui.define([
                 { id: "kpiInsEnviar", fn: function () { that._setGrupoInsumos("enviar"); } },
                 { id: "kpiInsAntecipar", fn: function () { that._setGrupoInsumos("antecipar"); } },
                 { id: "kpiInsUrgente", fn: function () { that._setGrupoInsumos("urgente"); } },
-                { id: "kpiInsExcesso", fn: function () { that._setGrupoInsumos("excesso"); } }
+                { id: "kpiInsExcesso", fn: function () { that._setGrupoInsumos("excesso"); } },
+                { id: "kpiVencTodos", fn: function () { that._setSituacaoVencer(""); } },
+                { id: "kpiVencPerder", fn: function () { that._setSituacaoVencer("VAI PERDER"); } },
+                { id: "kpiVencUsar", fn: function () { that._setSituacaoVencer("USAR ESTE LOTE PRIMEIRO"); } },
+                { id: "kpiVencGranel", fn: function () { that._setSituacaoVencer("GRANEL"); } }
             ];
             aMapa.forEach(function (m) {
                 var oBox = that.byId(m.id);
@@ -95,6 +100,7 @@ sap.ui.define([
             var bPrio = !!fp.soPriorizados;
             var fi = (this._model() && this._model().getProperty("/filtroInsumos")) || {};
             var gi = fi.grupo || "todos";
+            var sv = (this._model() && this._model().getProperty("/vencerDados/filtroSituacao")) || "";
             var mAtivos = {
                 kpiPrazoTodos: g === "todos" && !bPrio,
                 kpiPrazoNoPrazo: g === "no_prazo",
@@ -108,7 +114,11 @@ sap.ui.define([
                 kpiInsEnviar: gi === "enviar",
                 kpiInsAntecipar: gi === "antecipar",
                 kpiInsUrgente: gi === "urgente",
-                kpiInsExcesso: gi === "excesso"
+                kpiInsExcesso: gi === "excesso",
+                kpiVencTodos: !sv,
+                kpiVencPerder: sv === "VAI PERDER",
+                kpiVencUsar: sv === "USAR ESTE LOTE PRIMEIRO",
+                kpiVencGranel: sv === "GRANEL"
             };
             var that = this;
             Object.keys(mAtivos).forEach(function (id) {
@@ -127,7 +137,7 @@ sap.ui.define([
                 if (oTable.data("spsSortInit")) { return; }
                 oTable.data("spsSortInit", true);
 
-                if (!oTable.getHeaderToolbar() && oTable.getId().indexOf("tblPainelPedidos") < 0 && oTable.getId().indexOf("tblInsumosCompras") < 0 && oTable.getId().indexOf("tblPedidosExtrato") < 0) {
+                if (!oTable.getHeaderToolbar() && oTable.getId().indexOf("tblPainelPedidos") < 0 && oTable.getId().indexOf("tblInsumosCompras") < 0 && oTable.getId().indexOf("tblPedidosExtrato") < 0 && oTable.getId().indexOf("tblInsumosVencer") < 0) {
                     var oSearch = new SearchField({
                         width: "260px",
                         placeholder: "Filtrar nesta tabela...",
@@ -280,7 +290,7 @@ sap.ui.define([
                 } else {
                     that.onFiltrarPainel();
                 }
-                if (["resumo", "extrato", "pedidos", "simulador"].indexOf(sAba) >= 0) {
+                if (["resumo", "extrato", "pedidos", "simulador", "vencer"].indexOf(sAba) >= 0) {
                     that._carregarDadosDaAba(sAba);
                 }
             }).catch(function () {
@@ -355,6 +365,7 @@ sap.ui.define([
                 case "insumos": this.onFiltrarInsumos(); break;
                 case "pedidos": this.onCarregarAjustesPC(); break;
                 case "extrato": this.onCarregarExtratoSelecionado(); break;
+                case "vencer": this.onCarregarInsumosVencer(); break;
                 case "simulador": this.onCarregarSimulador(); break;
                 case "gestor": this.onCarregarGestor(); break;
                 default: break;
@@ -1167,6 +1178,156 @@ sap.ui.define([
                 });
                 oModel.setProperty("/simularDados/comparacaoResumo", res);
             }).catch(function (e) { MessageBox.error(e.message); });
+        },
+
+        // ==================== 9. INSUMOS A VENCER ====================
+        onCarregarInsumosVencer: function () {
+            var that = this;
+            var oModel = this._model();
+            var bTodos = !!oModel.getProperty("/todosClientes");
+            var bEscopo = !!oModel.getProperty("/vencerDados/escopoCliente");
+            var cid = (!bTodos && bEscopo) ? this._cid() : null;
+
+            window.PortalApp.obterInsumosVencer(cid).then(function (resp) {
+                var proc = window.PortalApp.processarInsumosVencer(resp);
+                oModel.setProperty("/vencerDados/dias", proc.dias);
+                oModel.setProperty("/vencerDados/itens", proc.itens);
+                oModel.setProperty("/vencerDados/kpis", proc.kpis);
+                that.onFiltrarInsumosVencer();
+            }).catch(function (e) { MessageToast.show(e.message); });
+        },
+
+        _setSituacaoVencer: function (sSit) {
+            var oModel = this._model();
+            var atual = oModel.getProperty("/vencerDados/filtroSituacao") || "";
+            oModel.setProperty("/vencerDados/filtroSituacao", (sSit && atual === sSit) ? "" : sSit);
+            this.onFiltrarInsumosVencer();
+        },
+
+        onLimparFiltrosVencer: function () {
+            var oModel = this._model();
+            oModel.setProperty("/vencerDados/filtroSituacao", "");
+            oModel.setProperty("/vencerDados/busca", "");
+            this.onFiltrarInsumosVencer();
+        },
+
+        onFiltrarInsumosVencer: function () {
+            var oModel = this._model();
+            var lista = oModel.getProperty("/vencerDados/itens") || [];
+            var sit = oModel.getProperty("/vencerDados/filtroSituacao") || "";
+            var q = String(oModel.getProperty("/vencerDados/busca") || "").trim().toLowerCase();
+
+            var filt = lista.filter(function (x) {
+                if (sit && x.situacao !== sit) { return false; }
+                if (!q) { return true; }
+                var pedsTxt = (x._linhasFmt || []).map(function (l) {
+                    return [l.cliente, l._pedidoCurto, l.pa, l._produtoLimpo].join(" ");
+                }).join(" ");
+                return [x.item, x._deposito, x._descLimpa, x.lote, x.situacao, pedsTxt].join(" ").toLowerCase().indexOf(q) >= 0;
+            });
+            oModel.setProperty("/vencerDados/itensFiltrados", filt);
+            this._atualizarDestaqueKpis();
+        },
+
+        onExportarInsumosVencerExcel: function () {
+            var oModel = this._model();
+            var bTodos = !!oModel.getProperty("/todosClientes");
+            var bEscopo = !!oModel.getProperty("/vencerDados/escopoCliente");
+            var cid = (!bTodos && bEscopo) ? this._cid() : null;
+            var sit = oModel.getProperty("/vencerDados/filtroSituacao") || "";
+            var params = [];
+            if (cid && cid > 0) { params.push("cliente_id=" + encodeURIComponent(cid)); }
+            if (sit) { params.push("situacao=" + encodeURIComponent(sit)); }
+            window.PortalApp.baixarUrl("/api/insumos-vencer/exportar" + (params.length ? ("?" + params.join("&")) : ""));
+        },
+
+        onAbrirPedidosDoLote: function (oEvent) {
+            var that = this;
+            var oModel = this._model();
+            var oLote = oEvent.getSource().getBindingContext("session").getObject();
+            if (!oLote) { return; }
+
+            var oTbl = new Table({
+                noDataText: "Nenhum pedido da carteira atual consome este lote antes do vencimento.",
+                columns: [
+                    new Column({ width: "145px", header: new Text({ text: "Cliente" }) }),
+                    new Column({ width: "95px", header: new Text({ text: "Pedido" }) }),
+                    new Column({ width: "110px", header: new Text({ text: "PA" }) }),
+                    new Column({ header: new Text({ text: "Produto" }) }),
+                    new Column({ width: "98px", hAlign: "Center", header: new Text({ text: "Entrega" }) }),
+                    new Column({ width: "150px", header: new Text({ text: "Programação" }) }),
+                    new Column({ width: "105px", hAlign: "Center", header: new Text({ text: "Programado p/" }) })
+                ]
+            });
+
+            var dlg;
+            (oLote._linhasFmt || []).forEach(function (l) {
+                oTbl.addItem(new ColumnListItem({
+                    type: l.cliente_id ? "Active" : "Inactive",
+                    vAlign: "Middle",
+                    press: function () {
+                        if (!l.cliente_id) { return; }
+                        if (dlg) { dlg.close(); }
+                        localStorage.setItem("sps_cliente_id", String(l.cliente_id));
+                        oModel.setProperty("/clienteSelecionado", String(l.cliente_id));
+                        oModel.setProperty("/filtroPainel/busca", l.pa || "");
+                        that._carregarCarteiraAtual(Number(l.cliente_id));
+                        that._navegarParaAba("painel");
+                    },
+                    cells: [
+                        new Text({ text: l.cliente || "—" }),
+                        new Text({ text: l._pedidoCurto }).addStyleClass("spsMono"),
+                        new Text({ text: l.pa }).addStyleClass("spsMono"),
+                        new Text({ text: l._produtoLimpo }).addStyleClass("spsTextSmall"),
+                        new Text({ text: l._entregaFmt }),
+                        new ObjectStatus({ text: l.pcp || "—", state: l._pcpState }),
+                        new Text({ text: l._progParaFmt })
+                    ]
+                }));
+            });
+
+            var aResumo = [
+                new ObjectStatus({ text: oLote.situacao, state: oLote._state }).addStyleClass("sapUiMediumMarginEnd"),
+                new ObjectStatus({ text: "Lote: " + (oLote.lote || "—"), state: "Information" }).addStyleClass("sapUiMediumMarginEnd"),
+                new ObjectStatus({ text: "Validade: " + oLote._validadeFmt + " (" + oLote._diasFmt + ")", state: oLote._state }).addStyleClass("sapUiMediumMarginEnd"),
+                new ObjectStatus({ text: "Qtd no lote: " + oLote._qtdFmt, state: "None" }).addStyleClass("sapUiMediumMarginEnd")
+            ];
+            if (oLote.situacao === "VAI PERDER") {
+                aResumo.push(new ObjectStatus({ text: "Perde: " + oLote._perdeFmt, state: "Error" }));
+            } else if (oLote.situacao === "USAR ESTE LOTE PRIMEIRO") {
+                aResumo.push(new ObjectStatus({ text: "Consome a tempo: " + oLote._consomeFmt, state: "Warning" }));
+            }
+
+            dlg = new Dialog({
+                title: oLote.item + " [Depósito " + oLote._deposito + "] — " + oLote._descLimpa,
+                contentWidth: "960px",
+                resizable: true,
+                draggable: true,
+                content: new VBox({
+                    class: "sapUiSmallMargin",
+                    items: [
+                        new HBox({ wrap: "Wrap", class: "sapUiSmallMarginBottom", items: aResumo }),
+                        new Title({ text: "Pedidos / PAs que dependem deste insumo (" + (oLote._linhasFmt || []).length + ") — clique para abrir no Painel", level: "H6", class: "sapUiTinyMarginBottom" }),
+                        oTbl
+                    ]
+                }),
+                beginButton: new Button({
+                    text: "Abrir Extrato do Insumo",
+                    type: "Emphasized",
+                    icon: "sap-icon://list",
+                    visible: !!(oLote.conta || (oLote._deposito && oLote._deposito !== "—")),
+                    press: function () {
+                        var codConta = oLote.conta || (oLote.item + "@" + oLote._deposito);
+                        dlg.close();
+                        oModel.setProperty("/extratoDados/codigoSelecionado", codConta);
+                        that._navegarParaAba("extrato");
+                    }
+                }),
+                endButton: new Button({ text: "Fechar", press: function () { dlg.close(); } }),
+                afterClose: function () { dlg.destroy(); }
+            });
+            this.getView().addDependent(dlg);
+            dlg.open();
         },
 
         // ==================== 8. VISÃO DO GESTOR ====================

@@ -21,8 +21,9 @@ Portal enxuto reconstruído em **SAP UI5 (via bootstrap `sap_horizon`)** focado 
 4. **Insumos e Compras** (7 KPIs clicáveis de filtro, colunas separadas de `Código` e `Depósito`, tipografia compacta, filtro por dono do estoque, *Próxima ação* resumida e modal `Plano` com ações mês a mês, PAs com falta e PCs + Excel).
 5. **Pedidos de compra** (colunas separadas de `Código Item` e `Depósito` sem quebra de linha, Todos da Carteira, PCs Atrasados e Simulação/Ajuste de recebimento de PC + Excel).
 6. **Extrato do Insumo** (cards de resumo do insumo, bloco **O QUE FAZER** mês a mês com selos de antecipação/compra/cobrança e alerta de excesso, tabela lateral de **Pedidos de compra do insumo** e extrato bancário completo PA a PA na ordem de atendimento da fila).
-7. **Simular e ver impacto** (Modo Simulação Iniciar/Gravar/Descartar, Impacto das Prioridades, Sugestões Automáticas e Comparar Cargas).
-8. **Visão do Gestor** (consolidado de todos os clientes e meses).
+7. **Insumos a vencer** (lotes que vencem nos próximos 30 dias pela regra FEFO: KPIs clicáveis *Lotes a vencer*, *Vão perder*, *Usar primeiro* e *Granel a vencer*, colunas separadas de `Código Item` e `Depósito`, modal dos pedidos/PAs que usam cada lote e exportação Excel com abas `LOTES` e `PEDIDOS`).
+8. **Simular e ver impacto** (Modo Simulação Iniciar/Gravar/Descartar, Impacto das Prioridades, Sugestões Automáticas e Comparar Cargas).
+9. **Visão do Gestor** (consolidado de todos os clientes e meses).
 
 ## Serviço do Windows
 Execute `servico_node\instalar_servico.bat` como Administrador para registrar/iniciar o serviço Windows, e acesse `http://localhost:8014`.

@@ -1223,7 +1223,7 @@ def relatorio_cliente(iid: int, u=Depends(usuario_atual), s=Depends(get_db)):
 # ------------------------------------------------------------------ módulos extras (cada um em seu arquivo)
 import importlib as _il
 app.include_router(sim.router)
-for _mod in ("rotas_sugestoes", "rotas_comparacao", "rotas_gestor", "resumo_mensal", "rotas_sap", "rotas_impactos"):
+for _mod in ("rotas_sugestoes", "rotas_comparacao", "rotas_gestor", "resumo_mensal", "rotas_sap", "rotas_impactos", "rotas_vencer"):
     try:
         app.include_router(_il.import_module(f".{_mod}", __package__).router)
     except ModuleNotFoundError as _e:

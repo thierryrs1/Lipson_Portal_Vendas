@@ -24,6 +24,13 @@
             width: 100%;
         }
 
+        .spsKpiGrid4 {
+            display: grid !important;
+            grid-template-columns: repeat(4, minmax(150px, 1fr));
+            gap: 0.65rem;
+            width: 100%;
+        }
+
         .spsKpiGrid7 {
             display: grid !important;
             grid-template-columns: repeat(7, minmax(125px, 1fr));
@@ -296,10 +303,10 @@
             font-size: 0.75rem;
         }
     </style>
-    <script src="app.js?v=20261217_1"></script>
+    <script src="app.js?v=20261217_2"></script>
     <script>
         (function () {
-            var BUILD = "20261217_1";
+            var BUILD = "20261217_2";
             var origFetch = window.fetch;
             if (origFetch) {
                 window.fetch = function (input, init) {
