@@ -127,7 +127,7 @@ sap.ui.define([
                 if (oTable.data("spsSortInit")) { return; }
                 oTable.data("spsSortInit", true);
 
-                if (!oTable.getHeaderToolbar() && oTable.getId().indexOf("tblPainelPedidos") < 0 && oTable.getId().indexOf("tblInsumosCompras") < 0) {
+                if (!oTable.getHeaderToolbar() && oTable.getId().indexOf("tblPainelPedidos") < 0 && oTable.getId().indexOf("tblInsumosCompras") < 0 && oTable.getId().indexOf("tblPedidosExtrato") < 0) {
                     var oSearch = new SearchField({
                         width: "260px",
                         placeholder: "Filtrar nesta tabela...",
@@ -1026,15 +1026,22 @@ sap.ui.define([
             var iid = oModel.getProperty("/importacaoId");
             var cod = oModel.getProperty("/extratoDados/codigoSelecionado");
             var insumos = oModel.getProperty("/insumos") || [];
-            if (!cod && insumos.length > 0) {
-                cod = insumos[0].codigo;
+            if ((!cod || !insumos.some(function (x) { return x.codigo === cod; })) && insumos.length > 0) {
+                var comFalta = insumos.filter(function (x) { return !x.ignorado && Number(x.falta_nas_datas) < 0; });
+                cod = (comFalta[0] || insumos[0]).codigo;
                 oModel.setProperty("/extratoDados/codigoSelecionado", cod);
             }
-            if (!iid || !cod) { return; }
+            if (!iid || !cod) {
+                var vazio = window.PortalApp.processarExtratoInsumo(null, null);
+                vazio.codigoSelecionado = cod || "";
+                oModel.setProperty("/extratoDados", vazio);
+                return;
+            }
+            var dtBase = oModel.getProperty("/importacaoInfo/data_base");
             window.PortalApp.obterExtratoInsumo(iid, cod).then(function (ext) {
-                oModel.setProperty("/extratoDados/saldo_inicial", (ext && ext.saldo_inicial) || 0);
-                oModel.setProperty("/extratoDados/movimentos", (ext && ext.movimentos) || []);
-                oModel.setProperty("/extratoDados/pedidos", (ext && ext.pedidos) || []);
+                var proc = window.PortalApp.processarExtratoInsumo(ext, dtBase);
+                proc.codigoSelecionado = cod;
+                oModel.setProperty("/extratoDados", proc);
             }).catch(function (e) { MessageToast.show(e.message); });
         },
 

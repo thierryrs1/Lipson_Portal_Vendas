@@ -197,6 +197,47 @@
             border-left: 4px solid #aa0808 !important;
         }
 
+        .spsExtratoKpiGrid {
+            display: grid !important;
+            grid-template-columns: 2.2fr repeat(4, minmax(120px, 1fr));
+            gap: 0.65rem;
+            width: 100%;
+        }
+
+        .spsExtratoSplit {
+            display: grid !important;
+            grid-template-columns: 3fr 2fr;
+            gap: 0.75rem;
+            width: 100%;
+            align-items: start;
+        }
+
+        @media (max-width: 1200px) {
+            .spsExtratoKpiGrid {
+                grid-template-columns: repeat(2, minmax(140px, 1fr));
+            }
+            .spsExtratoSplit {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .spsOQueFazerBox {
+            background: #ffffff;
+            border: 1px solid #d9e0e6;
+            border-left: 4px solid #0070f2;
+            border-radius: 0.5rem;
+            padding: 0.75rem 0.95rem !important;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+            box-sizing: border-box;
+        }
+
+        .spsSaldoInicialBar {
+            background: #eef4fb;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 0.45rem 0.85rem !important;
+        }
+
         .spsLoginPage .sapMPageEnableScrolling,
         .spsLoginPage section {
             background: #fafafa !important;
@@ -255,10 +296,10 @@
             font-size: 0.75rem;
         }
     </style>
-    <script src="app.js?v=20261216_3"></script>
+    <script src="app.js?v=20261216_4"></script>
     <script>
         (function () {
-            var BUILD = "20261216_3";
+            var BUILD = "20261216_4";
             var origFetch = window.fetch;
             if (origFetch) {
                 window.fetch = function (input, init) {

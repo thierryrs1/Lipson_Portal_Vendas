@@ -19,7 +19,7 @@ Portal enxuto reconstruído em **SAP UI5 (via bootstrap `sap_horizon`)** focado 
 3. **Resumo de Insumos por Mês** (mapa mensal com colunas separadas de `Código` e `Depósito`, necessidade/entrega e falta/compra + Excel).
 4. **Insumos e Compras** (7 KPIs clicáveis de filtro, colunas separadas de `Código` e `Depósito`, tipografia compacta, filtro por dono do estoque, *Próxima ação* resumida e modal `Plano` com ações mês a mês, PAs com falta e PCs + Excel).
 5. **Pedidos de compra** (colunas separadas de `Código Item` e `Depósito` sem quebra de linha, Todos da Carteira, PCs Atrasados e Simulação/Ajuste de recebimento de PC + Excel).
-6. **Extrato do Insumo** (balanço PA a PA na ordem de atendimento da fila).
+6. **Extrato do Insumo** (cards de resumo do insumo, bloco **O QUE FAZER** mês a mês com selos de antecipação/compra/cobrança e alerta de excesso, tabela lateral de **Pedidos de compra do insumo** e extrato bancário completo PA a PA na ordem de atendimento da fila).
 7. **Simular e ver impacto** (Modo Simulação Iniciar/Gravar/Descartar, Impacto das Prioridades, Sugestões Automáticas e Comparar Cargas).
 8. **Visão do Gestor** (consolidado de todos os clientes e meses).
 

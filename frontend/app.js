@@ -543,6 +543,241 @@ window.PortalApp = (function () {
         };
     }
 
+    function processarExtratoInsumo(ext, dataBaseIso) {
+        if (!ext || !ext.insumo) {
+            return {
+                temExtrato: false,
+                saldo_inicial: 0,
+                saldoInicialFmt: "0",
+                dataBaseFmt: fmtData(dataBaseIso),
+                insumo: {},
+                planoSelos: [],
+                planoPassos: [],
+                planoVazioTexto: "",
+                planoSemDataObs: "",
+                rodapeSaldoTexto: "",
+                movimentos: [],
+                pedidos: []
+            };
+        }
+
+        var i = ext.insumo;
+        var sep = separarCodigoDeposito(i.codigo);
+        var um = i.um || "";
+        var bCliEnv = clienteEnvia(i);
+        var sitTela = situacaoInsumoTela(i);
+        var dtBase = String(dataBaseIso || "").slice(0, 10);
+
+        var insumoFmt = Object.assign({}, i, {
+            _codItem: sep.item,
+            _deposito: sep.deposito,
+            _descLimpa: descLimpa(i.descricao),
+            _sitTela: sitTela,
+            _state: estadoSituacao(sitTela),
+            _dispFmt: fmtNum(i.disponivel),
+            _pcsFmt: fmtNum(i.pedidos_abertos),
+            _necFmt: fmtNum(i.necessidade_total),
+            _ltFmt: (i.lead_time === null || i.lead_time === undefined) ? "—" : String(i.lead_time),
+            _saldoFinalFmt: fmtNum(i.saldo_final) + (um ? " " + um : ""),
+            _faltaDatasFmt: fmtNum(Math.abs(Number(i.falta_nas_datas) || 0)) + (um ? " " + um : ""),
+            _precisaAteFmt: fmtData(i.precisa_ate),
+            _precisaPassou: !!(i.precisa_ate && dtBase && String(i.precisa_ate).slice(0, 10) < dtBase)
+        });
+
+        // Monta "O QUE FAZER" idêntico ao PlanoInsumo.tsx + Extrato.tsx (linhas 73-78)
+        var planoSelos = [];
+        var planoPassos = [];
+        var planoVazioTexto = "";
+        var planoSemDataObs = "";
+        var p = i.plano;
+
+        if (!p || !Array.isArray(p.passos) || p.passos.length === 0) {
+            planoVazioTexto = i.ignorado
+                ? "Insumo não controlado."
+                : (Number(i.falta_nas_datas) < 0 ? "Sem ação calculada." : "Nada a fazer — o insumo atende todos os PAs nas datas.");
+        } else {
+            var r = p.resumo || {};
+            var todosCobrar = [];
+            p.passos.forEach(function (x) {
+                (x.cobrar || []).forEach(function (cb) { todosCobrar.push(cb); });
+            });
+            if (Number(r.antecipar) > 0) {
+                planoSelos.push({
+                    texto: "Antecipar " + fmtNum(r.antecipar) + " " + um + " · " + (r.pedidos_antecipar || 0) + " pedido(s)",
+                    state: "Warning",
+                    icon: "sap-icon://history"
+                });
+            }
+            if (Number(r.comprar) > 0) {
+                var txtHoje = "";
+                if (Number(r.comprar_hoje) > 0) {
+                    txtHoje = Number(r.comprar_hoje) < Number(r.comprar) - 0.0001
+                        ? (" · " + fmtNum(r.comprar_hoje) + " para pedir hoje")
+                        : " · tudo para pedir hoje";
+                }
+                planoSelos.push({
+                    texto: (bCliEnv ? "Cobrar envio de " : "Comprar ") + fmtNum(r.comprar) + " " + um + txtHoje,
+                    state: "Error",
+                    icon: "sap-icon://cart"
+                });
+            }
+            var nCobrarAtras = todosCobrar.filter(function (c) { return !c.hoje; }).length;
+            if (nCobrarAtras > 0) {
+                planoSelos.push({
+                    texto: "Cobrar " + nCobrarAtras + " pedido(s) atrasado(s)",
+                    state: "Warning",
+                    icon: "sap-icon://alert"
+                });
+            }
+            var nCobrarHoje = todosCobrar.filter(function (c) { return !!c.hoje; }).length;
+            if (nCobrarHoje > 0) {
+                planoSelos.push({
+                    texto: "Confirmar " + nCobrarHoje + " recebimento(s) de hoje",
+                    state: "Success",
+                    icon: "sap-icon://accept"
+                });
+            }
+
+            planoPassos = p.passos.map(function (x) {
+                var titulo = (x.vencido ? "JÁ VENCIDO" : (x.rotulo || x.mes)) + " — ";
+                if (Number(x.receber) > 0.0001) {
+                    titulo += "receber " + fmtNum(x.receber) + " " + um + " "
+                        + (x.vencido ? "o quanto antes" : (x.ate_e_hoje ? ("até HOJE (" + fmtData(x.ate) + ")") : ("até " + fmtData(x.ate) + " (1ª falta do mês)")));
+                } else {
+                    titulo += "a falta de " + fmtNum(Math.abs(Number(x.falta_nas_datas) || 0)) + " " + um + " fica coberta por pedidos que já deviam ter chegado ou chegam hoje";
+                }
+
+                var subtitulo = "";
+                if (x.vencido && x.de) {
+                    subtitulo = "necessidades " + (x.de === x.ate_original ? ("de " + fmtData(x.de)) : ("de " + fmtData(x.de) + " a " + fmtData(x.ate_original))) + " — já passaram";
+                }
+
+                var itens = [];
+                (x.cobrar || []).forEach(function (cb) {
+                    itens.push({
+                        texto: cb.hoje
+                            ? ("• Confirmar o recebimento do PC " + cb.numero + ": " + fmtNum(cb.quantidade) + " " + um + " chegam hoje")
+                            : ("• Cobrar o PC " + cb.numero + ": " + fmtNum(cb.quantidade) + " " + um + " atrasados (eram para " + fmtData(cb.data) + ") — o cálculo conta com eles já recebidos"),
+                        state: cb.hoje ? "Success" : "Information"
+                    });
+                });
+
+                (x.antecipar || []).forEach(function (a) {
+                    var nomePC = (a.numero && a.numero !== "MANUAL") ? ("PC " + a.numero) : "pedido manual";
+                    var inteiro = Number(a.antecipar) >= Number(a.quantidade_pc) - 0.0001;
+                    var compl = a.era_saldo
+                        ? ("do saldo do " + nomePC)
+                        : (inteiro ? ("— " + nomePC + " inteiro") : ("do " + nomePC + " de " + fmtNum(a.quantidade_pc)));
+                    var sobraTxt = Number(a.saldo_que_fica) > 0.0001
+                        ? (" (saldo de " + fmtNum(a.saldo_que_fica) + " " + um + " pode continuar para " + fmtData(a.chegada) + ")")
+                        : "";
+                    itens.push({
+                        texto: "• Antecipar " + fmtNum(a.antecipar) + " " + um + " " + compl + " · chegada atual " + fmtData(a.chegada) + sobraTxt,
+                        state: "Warning"
+                    });
+                });
+
+                if (x.comprar) {
+                    var c = x.comprar;
+                    var verbo = bCliEnv ? "Cobrar envio de " : "Comprar ";
+                    var txtComp = "";
+                    if (c.lead_time === null || c.lead_time === undefined) {
+                        txtComp = "• " + verbo + fmtNum(c.quantidade) + " " + um + " — insumo sem lead time cadastrado: não dá para dizer quando chega";
+                    } else if (c.urgente) {
+                        txtComp = "• " + verbo + fmtNum(c.quantidade) + " " + um + " HOJE [URGENTE] · lead time " + c.lead_time + " dias, chega " + fmtData(c.chega_se_pedir_hoje)
+                            + (c.dias_depois ? (", " + c.dias_depois + " dias depois do necessário") : "");
+                    } else {
+                        txtComp = "• " + verbo + fmtNum(c.quantidade) + " " + um + " · pedir até " + fmtData(c.pedir_ate) + " (lead time " + c.lead_time + " dias)";
+                    }
+                    itens.push({
+                        texto: txtComp,
+                        state: "Error"
+                    });
+                }
+
+                return {
+                    vencido: !!x.vencido,
+                    titulo: titulo,
+                    subtitulo: subtitulo,
+                    itens: itens
+                };
+            });
+
+            if (Number(r.sem_data) > 0) {
+                planoSemDataObs = "Obs.: " + fmtNum(r.sem_data) + " " + um + " são de PAs sem data de entrega e não entram no plano.";
+            }
+        }
+
+        // Pedidos de compra do insumo (painel lateral direito do Extrato.tsx linhas 80-85)
+        var pedidosFmt = (ext.pedidos || []).map(function (pc) {
+            var bAtras = !!(pc.data && dtBase && String(pc.data).slice(0, 10) < dtBase);
+            return Object.assign({}, pc, {
+                _qtdFmt: fmtNum(pc.quantidade) + (um ? " " + um : ""),
+                _dataFmt: fmtData(pc.data),
+                _atrasado: bAtras,
+                _origemState: pc.origem === "SAP" ? "None" : "Warning"
+            });
+        });
+
+        // Movimentos PA a PA (Extrato.tsx linhas 89-114)
+        var movimentosFmt = (ext.movimentos || []).map(function (m) {
+            var pos = (m.posicao_insumo !== null && m.posicao_insumo !== undefined && m.posicao_insumo !== "")
+                ? m.posicao_insumo
+                : m.ordem_atendimento;
+            var pcsDet = (m.pcs_entram || []).map(function (pce) {
+                return "PC " + pce.numero + ": " + fmtNum(pce.quantidade) + " em " + fmtData(pce.data).slice(0, 5);
+            }).join(" | ");
+            var faltaVal = Math.abs(Number(m.falta) || 0);
+            var pcCobreVal = Math.abs(Number(m.pc_cobre) || 0);
+            var comprarVal = Math.abs(Number(m.comprar) || 0);
+            var faltaMain = "";
+            var faltaAntecipar = "";
+            var faltaComprar = "";
+            if (faltaVal > 0.0001) {
+                faltaMain = "falta " + fmtNum(faltaVal);
+                if (pcCobreVal > 0.0001) {
+                    faltaAntecipar = "antecipar " + fmtNum(pcCobreVal) + (m.pc_chega ? (" (PC chega " + fmtData(m.pc_chega).slice(0, 5) + ")") : "");
+                }
+                if (comprarVal > 0.0001) {
+                    faltaComprar = (bCliEnv ? "cobrar envio " : "comprar ") + fmtNum(comprarVal);
+                }
+            }
+
+            return Object.assign({}, m, {
+                _posicao: pos,
+                _paSub: "pedido " + (pedCurto(m.pedido_cliente) || "—") + " · " + fmtNum(m.quantidade_pa) + " un",
+                _descPaLimpa: descLimpa(m.descricao_pa),
+                _entregaFmt: fmtData(m.entrega),
+                _precisaFmt: fmtData(m.precisa_ate),
+                _saldoAntFmt: fmtNum(m.saldo_anterior),
+                _entradasFmt: Number(m.entradas_pc) ? ("+" + fmtNum(m.entradas_pc)) : "—",
+                _pcsEntramTxt: pcsDet,
+                _saqueFmt: "−" + fmtNum(m.saque),
+                _saldoAposFmt: fmtNum(m.saldo_apos),
+                _temFalta: faltaVal > 0.0001,
+                _faltaMain: faltaMain,
+                _faltaAntecipar: faltaAntecipar,
+                _faltaComprar: faltaComprar,
+                _chegaFmt: String(m.insumo_chega || "").toLowerCase() === "sem previsão" ? "sem previsão" : fmtData(m.insumo_chega),
+                _state: estadoSituacao(m.situacao)
+            });
+        });
+
+        return {
+            temExtrato: true,
+            saldo_inicial: ext.saldo_inicial || 0,
+            saldoInicialFmt: fmtNum(ext.saldo_inicial || 0) + (um ? " " + um : ""),
+            dataBaseFmt: fmtData(dataBaseIso),
+            insumo: insumoFmt,
+            planoSelos: planoSelos,
+            planoPassos: planoPassos,
+            planoVazioTexto: planoVazioTexto,
+            planoSemDataObs: planoSemDataObs,
+            movimentos: movimentosFmt,
+            pedidos: pedidosFmt
+        };
+    }
+
     function gerarMensagensPorPedido(painel, nomeCliente, dataBaseIso) {
         var grupos = {};
         (painel || []).forEach(function (p) {
@@ -609,7 +844,20 @@ window.PortalApp = (function () {
             pedidosAtrasados: [],
             ajustesPC: [],
             novoAjustePC: { codigo: "", numero: "", quantidade: "", data: "", observacao: "" },
-            extratoDados: { codigoSelecionado: "", saldo_inicial: 0, insumo: {}, movimentos: [], pedidos: [] },
+            extratoDados: {
+                codigoSelecionado: "",
+                temExtrato: false,
+                saldo_inicial: 0,
+                saldoInicialFmt: "0",
+                dataBaseFmt: "—",
+                insumo: {},
+                planoSelos: [],
+                planoPassos: [],
+                planoVazioTexto: "",
+                planoSemDataObs: "",
+                movimentos: [],
+                pedidos: []
+            },
 
             // Simulador, Sugestões & Comparação
             impactoLinhas: [],
@@ -652,6 +900,7 @@ window.PortalApp = (function () {
         permissoesMenu: permissoesMenu,
         montarClientesMenu: montarClientesMenu,
         processarCarteiraAtual: processarCarteiraAtual,
+        processarExtratoInsumo: processarExtratoInsumo,
         gerarMensagensPorPedido: gerarMensagensPorPedido,
         baixarUrl: baixarUrl,
 

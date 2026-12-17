@@ -619,42 +619,180 @@
     <Page id="page_extrato" title="Extrato do Insumo">
         <content>
             <VBox class="sapUiSmallMargin">
-                <Toolbar class="sapUiSmallMarginBottom">
+                <Text text="O balanço do insumo, PA a PA, como um extrato bancário: saldo anterior (+) pedidos que entram (−) consumo do PA (=) saldo após." class="spsSubText sapUiTinyMarginBottom"/>
+
+                <OverflowToolbar class="sapUiSmallMarginBottom">
                     <Label text="Insumo:"/>
-                    <ComboBox selectedKey="{session>/extratoDados/codigoSelecionado}" items="{session>/insumos}" change="onCarregarExtratoSelecionado" width="480px">
+                    <ComboBox selectedKey="{session>/extratoDados/codigoSelecionado}" items="{session>/insumos}" change="onCarregarExtratoSelecionado" width="500px" placeholder="Escolha ou digite o código / descrição do insumo...">
                         <core:Item key="{session>codigo}" text="{session>_codItem} [{session>_deposito}] — {session>_descLimpa}"/>
                     </ComboBox>
                     <Button text="Consultar" icon="sap-icon://detail-view" type="Emphasized" press="onCarregarExtratoSelecionado"/>
-                    <ToolbarSpacer/>
-                    <ObjectStatus text="Saldo Inicial: {path: 'session>/extratoDados/saldo_inicial', formatter: 'window.PortalApp.fmtNum'}" state="Information"/>
-                </Toolbar>
+                </OverflowToolbar>
 
-                <Table items="{session>/extratoDados/movimentos}" noDataText="Selecione um insumo acima para ver o consumo PA a PA na ordem da fila." growing="true" growingThreshold="60">
-                    <columns>
-                        <Column width="80px"><Text text="Fila"/></Column>
-                        <Column width="150px"><Text text="Cliente / Origem"/></Column>
-                        <Column width="130px"><Text text="Pedido / PC"/></Column>
-                        <Column width="115px"><Text text="PA"/></Column>
-                        <Column width="105px"><Text text="Data"/></Column>
-                        <Column width="115px" hAlign="End"><Text text="Movimento"/></Column>
-                        <Column width="115px" hAlign="End"><Text text="Saldo Após"/></Column>
-                        <Column><Text text="Por que nesta posição"/></Column>
-                    </columns>
-                    <items>
-                        <ColumnListItem>
-                            <cells>
-                                <Text text="{session>posicao_insumo}"/>
-                                <Text text="{session>cliente}"/>
-                                <Text text="{session>pedido}"/>
-                                <ObjectIdentifier title="{session>pa}"/>
-                                <Text text="{path: 'session>data', formatter: 'window.PortalApp.fmtData'}"/>
-                                <ObjectNumber number="{path: 'session>quantidade', formatter: 'window.PortalApp.fmtNum'}"/>
-                                <ObjectNumber number="{path: 'session>saldo_apos', formatter: 'window.PortalApp.fmtNum'}" state="{= (${session>saldo_apos} || 0) &lt; 0 ? 'Error' : 'Success' }"/>
-                                <Text text="{session>por_que_posicao}"/>
-                            </cells>
-                        </ColumnListItem>
-                    </items>
-                </Table>
+                <VBox visible="{= !!${session>/extratoDados/temExtrato} }">
+                    <!-- Linha 1: Resumo do Insumo (Insumo + Disponível hoje + Pedidos em aberto + Necessidade total + Lead time) -->
+                    <HBox class="spsExtratoKpiGrid sapUiSmallMarginBottom">
+                        <VBox class="spsKpiCard">
+                            <Text text="INSUMO SELECIONADO" class="spsKpiRotulo"/>
+                            <HBox alignItems="Center" wrap="Wrap">
+                                <Text text="{session>/extratoDados/insumo/_codItem}" class="spsMono sapUiTinyMarginEnd"/>
+                                <Text text="{session>/extratoDados/insumo/_deposito}" class="spsDepBadge sapUiTinyMarginEnd"/>
+                                <ObjectStatus text="{session>/extratoDados/insumo/_sitTela}" state="{session>/extratoDados/insumo/_state}"/>
+                            </HBox>
+                            <Text text="{session>/extratoDados/insumo/_descLimpa}" class="spsTextSmall sapUiTinyMarginTop"/>
+                            <Text visible="{= !!${session>/extratoDados/insumo/codigo_cliente} }" text="Código no cliente: {session>/extratoDados/insumo/codigo_cliente}" class="spsSubText"/>
+                        </VBox>
+                        <VBox class="spsKpiCard">
+                            <Text text="DISPONÍVEL HOJE" class="spsKpiRotulo"/>
+                            <Text text="{session>/extratoDados/insumo/_dispFmt}" class="spsKpiValor"/>
+                            <Text text="{session>/extratoDados/insumo/um}" class="spsKpiSub"/>
+                        </VBox>
+                        <VBox class="spsKpiCard">
+                            <Text text="PEDIDOS EM ABERTO" class="spsKpiRotulo"/>
+                            <Text text="{session>/extratoDados/insumo/_pcsFmt}" class="spsKpiValor spsValAzul"/>
+                            <Text text="{session>/extratoDados/insumo/um}" class="spsKpiSub"/>
+                        </VBox>
+                        <VBox class="spsKpiCard">
+                            <Text text="NECESSIDADE TOTAL" class="spsKpiRotulo"/>
+                            <Text text="{session>/extratoDados/insumo/_necFmt}" class="spsKpiValor"/>
+                            <Text text="{session>/extratoDados/insumo/um}" class="spsKpiSub"/>
+                        </VBox>
+                        <VBox class="spsKpiCard">
+                            <Text text="LEAD TIME" class="spsKpiRotulo"/>
+                            <Text text="{session>/extratoDados/insumo/_ltFmt}" class="spsKpiValor"/>
+                            <Text text="dias" class="spsKpiSub"/>
+                        </VBox>
+                    </HBox>
+
+                    <!-- Linha 2: O QUE FAZER (esquerda 60%) + PEDIDOS DE COMPRA DO INSUMO (direita 40%) -->
+                    <HBox class="spsExtratoSplit sapUiSmallMarginBottom">
+                        <!-- Card O QUE FAZER -->
+                        <VBox class="spsOQueFazerBox">
+                            <Text text="O QUE FAZER" class="spsKpiRotulo sapUiTinyMarginBottom"/>
+
+                            <!-- Selos resumo (Antecipar / Comprar / Cobrar atrasados / Confirmar hoje) -->
+                            <HBox items="{session>/extratoDados/planoSelos}" wrap="Wrap" visible="{= (${session>/extratoDados/planoSelos} || []).length > 0 }" class="sapUiTinyMarginBottom">
+                                <ObjectStatus text="{session>texto}" state="{session>state}" icon="{session>icon}" class="sapUiMediumMarginEnd sapUiTinyMarginBottom"/>
+                            </HBox>
+
+                            <!-- Quando não há ação necessária -->
+                            <Text visible="{= !!${session>/extratoDados/planoVazioTexto} }" text="{session>/extratoDados/planoVazioTexto}" class="spsTextSmall sapUiTinyMarginBottom"/>
+
+                            <!-- Cards mês a mês do Plano do Insumo -->
+                            <VBox id="vboxPlanoExtrato" items="{session>/extratoDados/planoPassos}">
+                                <VBox class="spsPlanoCard">
+                                    <ObjectStatus text="{session>titulo}" state="{= ${session>vencido} ? 'Error' : 'Information' }" class="spsBoldText"/>
+                                    <Text visible="{= !!${session>subtitulo} }" text="{session>subtitulo}" class="spsSubText sapUiTinyMarginBottom"/>
+                                    <VBox items="{session>itens}" class="sapUiTinyMarginTop">
+                                        <ObjectStatus text="{session>texto}" state="{session>state}"/>
+                                    </VBox>
+                                </VBox>
+                            </VBox>
+
+                            <Text visible="{= !!${session>/extratoDados/planoSemDataObs} }" text="{session>/extratoDados/planoSemDataObs}" class="spsSubText sapUiTinyMarginTop"/>
+
+                            <MessageStrip visible="{= !!${session>/extratoDados/insumo/alerta_excesso} }"
+                                          text="{session>/extratoDados/insumo/alerta_excesso}"
+                                          type="{= ${session>/extratoDados/insumo/alerta_grave} ? 'Error' : 'Warning' }"
+                                          showIcon="true"
+                                          class="sapUiTinyMarginTop"/>
+
+                            <!-- Rodapé resumo igual ao original: Saldo final · Falta nas datas · 1ª falta -->
+                            <HBox wrap="Wrap" alignItems="Center" class="sapUiSmallMarginTop">
+                                <Text text="Saldo final da carteira: " class="spsSubText"/>
+                                <Text text="{session>/extratoDados/insumo/_saldoFinalFmt}" class="{= (${session>/extratoDados/insumo/saldo_final} || 0) &lt; 0 ? 'spsNumRed sapUiSmallMarginEnd' : 'spsNumGreen sapUiSmallMarginEnd' }"/>
+                                <Text text="· Falta nas datas: " class="spsSubText"/>
+                                <Text text="{session>/extratoDados/insumo/_faltaDatasFmt}" class="{= (${session>/extratoDados/insumo/falta_nas_datas} || 0) &lt; 0 ? 'spsNumRed sapUiSmallMarginEnd' : 'spsNumText sapUiSmallMarginEnd' }"/>
+                                <Text text="· 1ª falta: " class="spsSubText"/>
+                                <Text text="{session>/extratoDados/insumo/_precisaAteFmt}" class="spsBoldText"/>
+                                <Text visible="{= !!${session>/extratoDados/insumo/_precisaPassou} }" text=" (já passou)" class="spsNumRed"/>
+                            </HBox>
+                        </VBox>
+
+                        <!-- Card Pedidos de compra do insumo -->
+                        <VBox class="spsKpiCard">
+                            <Text text="PEDIDOS DE COMPRA DO INSUMO ({= (${session>/extratoDados/pedidos} || []).length })" class="spsKpiRotulo sapUiTinyMarginBottom"/>
+                            <Table id="tblPedidosExtrato" items="{session>/extratoDados/pedidos}" noDataText="Sem pedidos em aberto.">
+                                <columns>
+                                    <Column width="90px"><Text text="Nº"/></Column>
+                                    <Column hAlign="End"><Text text="Quantidade"/></Column>
+                                    <Column width="135px"><Text text="Chega em"/></Column>
+                                    <Column width="85px" hAlign="Center"><Text text="Origem"/></Column>
+                                </columns>
+                                <items>
+                                    <ColumnListItem vAlign="Middle">
+                                        <cells>
+                                            <Text text="{session>numero}" class="spsMono"/>
+                                            <Text text="{session>_qtdFmt}" class="spsNumText"/>
+                                            <HBox alignItems="Center">
+                                                <Text text="{session>_dataFmt}" class="{= ${session>_atrasado} ? 'spsNumRed sapUiTinyMarginEnd' : 'spsNumText sapUiTinyMarginEnd' }"/>
+                                                <ObjectStatus visible="{= !!${session>_atrasado} }" text="ATRASADO" state="Error"/>
+                                            </HBox>
+                                            <ObjectStatus text="{session>origem}" state="{session>_origemState}"/>
+                                        </cells>
+                                    </ColumnListItem>
+                                </items>
+                            </Table>
+                        </VBox>
+                    </HBox>
+
+                    <!-- Barra de SALDO INICIAL (disponível hoje) acima da grade PA a PA -->
+                    <HBox justifyContent="SpaceBetween" alignItems="Center" class="spsSaldoInicialBar sapUiTinyMarginBottom">
+                        <Text text="SALDO INICIAL (disponível hoje em {session>/extratoDados/dataBaseFmt})" class="spsBoldText"/>
+                        <Text text="(=) Saldo inicial: {session>/extratoDados/saldoInicialFmt}" class="{= (${session>/extratoDados/saldo_inicial} || 0) &lt; 0 ? 'spsNumRed' : 'spsBoldText' }"/>
+                    </HBox>
+
+                    <!-- Tabela completa do Extrato PA a PA (11 colunas idênticas ao Extrato.tsx) -->
+                    <Table id="tblMovimentosExtrato" items="{session>/extratoDados/movimentos}" sticky="ColumnHeaders" noDataText="Sem movimentos para este insumo." growing="true" growingThreshold="80">
+                        <columns>
+                            <Column width="150px"><Text text="Posição na fila"/></Column>
+                            <Column width="230px"><Text text="PA / pedido do cliente"/></Column>
+                            <Column width="95px" hAlign="Center"><Text text="Entrega pedido"/></Column>
+                            <Column width="95px" hAlign="Center"><Text text="Precisa até"/></Column>
+                            <Column width="95px" hAlign="End"><Text text="Saldo anterior"/></Column>
+                            <Column width="130px" hAlign="End"><Text text="(+) PCs que entram"/></Column>
+                            <Column width="98px" hAlign="End"><Text text="(−) Consumo PA"/></Column>
+                            <Column width="98px" hAlign="End"><Text text="(=) Saldo após"/></Column>
+                            <Column width="185px"><Text text="Falta deste PA e como resolver"/></Column>
+                            <Column width="102px" hAlign="Center"><Text text="Completo em"/></Column>
+                            <Column width="145px"><Text text="Situação"/></Column>
+                        </columns>
+                        <items>
+                            <ColumnListItem vAlign="Middle">
+                                <cells>
+                                    <VBox>
+                                        <Text text="{session>_posicao}" class="spsBoldText"/>
+                                        <Text visible="{= !!${session>por_que_posicao} }" text="{session>por_que_posicao}" class="spsSubText" maxLines="2" tooltip="{session>por_que_posicao}"/>
+                                    </VBox>
+                                    <VBox>
+                                        <HBox alignItems="Center" wrap="Wrap">
+                                            <Text text="{session>pa}" class="spsMono sapUiTinyMarginEnd"/>
+                                            <Text text="{session>_paSub}" class="spsSubText"/>
+                                        </HBox>
+                                        <Text text="{session>_descPaLimpa}" class="spsTextSmall" maxLines="2"/>
+                                    </VBox>
+                                    <Text text="{session>_entregaFmt}" class="spsNumText"/>
+                                    <Text text="{session>_precisaFmt}" class="spsNumText"/>
+                                    <Text text="{session>_saldoAntFmt}" class="{= (${session>saldo_anterior} || 0) &lt; 0 ? 'spsNumRed' : 'spsNumText' }"/>
+                                    <VBox alignItems="End">
+                                        <Text text="{session>_entradasFmt}" class="{= (${session>entradas_pc} || 0) > 0 ? 'spsNumGreen' : 'spsSubText' }"/>
+                                        <Text visible="{= !!${session>_pcsEntramTxt} }" text="{session>_pcsEntramTxt}" class="spsSubText"/>
+                                    </VBox>
+                                    <Text text="{session>_saqueFmt}" class="spsNumText"/>
+                                    <Text text="{session>_saldoAposFmt}" class="{= (${session>saldo_apos} || 0) &lt; 0 ? 'spsNumRed' : 'spsNumGreen' }"/>
+                                    <VBox>
+                                        <Text visible="{= !${session>_temFalta} }" text="atendido" class="spsNumGreen"/>
+                                        <Text visible="{= !!${session>_temFalta} }" text="{session>_faltaMain}" class="spsNumRed"/>
+                                        <ObjectStatus visible="{= !!${session>_faltaAntecipar} }" text="{session>_faltaAntecipar}" state="Warning"/>
+                                        <Text visible="{= !!${session>_faltaComprar} }" text="{session>_faltaComprar}" class="spsNumRed"/>
+                                    </VBox>
+                                    <Text text="{session>_chegaFmt}" class="spsNumText"/>
+                                    <ObjectStatus text="{session>situacao}" state="{session>_state}"/>
+                                </cells>
+                            </ColumnListItem>
+                        </items>
+                    </Table>
+                </VBox>
             </VBox>
         </content>
     </Page>
