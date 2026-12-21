@@ -40,7 +40,8 @@ sap.ui.define([
         "extrato": "page_extrato",
         "vencer": "page_vencer",
         "simulador": "page_simulador",
-        "gestor": "page_gestor"
+        "gestor": "page_gestor",
+        "usuarios_clientes": "page_usuarios_clientes"
     };
 
     return Controller.extend("sps.portal.controller.Main", {
@@ -137,7 +138,7 @@ sap.ui.define([
                 if (oTable.data("spsSortInit")) { return; }
                 oTable.data("spsSortInit", true);
 
-                if (!oTable.getHeaderToolbar() && oTable.getId().indexOf("tblPainelPedidos") < 0 && oTable.getId().indexOf("tblInsumosCompras") < 0 && oTable.getId().indexOf("tblPedidosExtrato") < 0 && oTable.getId().indexOf("tblInsumosVencer") < 0) {
+                if (!oTable.getHeaderToolbar() && oTable.getId().indexOf("tblPainelPedidos") < 0 && oTable.getId().indexOf("tblInsumosCompras") < 0 && oTable.getId().indexOf("tblPedidosExtrato") < 0 && oTable.getId().indexOf("tblInsumosVencer") < 0 && oTable.getId().indexOf("tblMatplanVinculos") < 0) {
                     var oSearch = new SearchField({
                         width: "260px",
                         placeholder: "Filtrar nesta tabela...",
@@ -224,6 +225,9 @@ sap.ui.define([
                     }).catch(function () {});
                 }
                 var sSalva = localStorage.getItem("sps_aba_atual");
+                if (sSalva === "usuarios_clientes" && !u.superuser_sap) {
+                    sSalva = "painel";
+                }
                 var sInicial = (sSalva && MAPA_PAGINAS[sSalva]) ? sSalva : "painel";
                 that._navegarParaAba(sInicial);
             }).catch(function () {
@@ -368,6 +372,7 @@ sap.ui.define([
                 case "vencer": this.onCarregarInsumosVencer(); break;
                 case "simulador": this.onCarregarSimulador(); break;
                 case "gestor": this.onCarregarGestor(); break;
+                case "usuarios_clientes": this.onCarregarMatplanClientes(); break;
                 default: break;
             }
         },
@@ -1406,6 +1411,260 @@ sap.ui.define([
                 this._carregarCarteiraAtual(Number(oCli.id));
                 this._navegarParaAba("painel");
             }
+        },
+
+        // ==================== 10. CLIENTES POR USUÁRIO (@SPS_MATPLAN_CLIENTE VIA SERVICE LAYER) ====================
+        onCarregarMatplanClientes: function () {
+            var that = this;
+            var oModel = this._model();
+            var oPage = this.byId("page_usuarios_clientes");
+            if (oPage) {
+                oPage.setBusyIndicatorDelay(0);
+                oPage.setBusy(true);
+            }
+            window.PortalApp.obterMatplanClientes().then(function (res) {
+                var usuarios = (res && res.usuarios) || [];
+                var grupos = (res && res.grupos) || [];
+                var vinculos = (res && res.vinculos) || [];
+
+                var contagemPorUid = {};
+                var mapaUsuariosComVinculo = {};
+                vinculos.forEach(function (v) {
+                    var k = String(v.userid || "");
+                    contagemPorUid[k] = (contagemPorUid[k] || 0) + 1;
+                    if (k) {
+                        mapaUsuariosComVinculo[k] = (v.user_code || ("ID " + k)) + (v.user_nome ? (" — " + v.user_nome) : "");
+                    }
+                });
+
+                // Ordena colocando usuários comuns primeiro e SUPERUSER por último
+                var usuariosForm = usuarios.slice().sort(function (a, b) {
+                    if (!!a.superuser !== !!b.superuser) {
+                        return a.superuser ? 1 : -1;
+                    }
+                    return String(a.user_code || "").localeCompare(String(b.user_code || ""));
+                }).map(function (u) {
+                    var qtd = contagemPorUid[String(u.userid)] || 0;
+                    var info = "ID " + u.userid + (u.superuser ? " · SUPERUSER (vê todos)" : (qtd > 0 ? (" · " + qtd + " cliente(s)") : ""));
+                    return Object.assign({}, u, { _infoAdicional: info });
+                });
+
+                var opcoesFiltro = [{ key: "", text: "Todos os usuários com vínculo (" + Object.keys(mapaUsuariosComVinculo).length + ")" }].concat(
+                    Object.keys(mapaUsuariosComVinculo).sort(function (a, b) {
+                        return mapaUsuariosComVinculo[a].localeCompare(mapaUsuariosComVinculo[b]);
+                    }).map(function (uid) {
+                        return { key: uid, text: mapaUsuariosComVinculo[uid] + " (" + (contagemPorUid[uid] || 0) + ")" };
+                    })
+                );
+
+                oModel.setProperty("/matplanDados/usuarios", usuarios);
+                oModel.setProperty("/matplanDados/usuariosForm", usuariosForm);
+                oModel.setProperty("/matplanDados/grupos", grupos);
+                oModel.setProperty("/matplanDados/vinculos", vinculos);
+                oModel.setProperty("/matplanDados/opcoesFiltroUsuario", opcoesFiltro);
+
+                var uidSel = oModel.getProperty("/matplanDados/useridSelecionado");
+                if (uidSel && !usuarios.some(function (u) { return String(u.userid) === String(uidSel); })) {
+                    oModel.setProperty("/matplanDados/useridSelecionado", "");
+                }
+                that._atualizarOpcoesGruposMatplan();
+                that.onFiltrarMatplanVinculos();
+            }).catch(function (e) {
+                that._tratarErroMatplanSL(e);
+            }).finally(function () {
+                if (oPage) { oPage.setBusy(false); }
+            });
+        },
+
+        _resolverUseridMatplan: function () {
+            var oModel = this._model();
+            var usuarios = oModel.getProperty("/matplanDados/usuariosForm") || [];
+            var oCb = this.byId("cbMatplanUsuario");
+            var uid = "";
+            if (oCb) {
+                var oItem = oCb.getSelectedItem && oCb.getSelectedItem();
+                if (oItem && oItem.getKey()) {
+                    uid = String(oItem.getKey());
+                } else if (oCb.getSelectedKey && oCb.getSelectedKey()) {
+                    uid = String(oCb.getSelectedKey());
+                } else if (oCb.getValue && oCb.getValue().trim()) {
+                    var q = oCb.getValue().trim().toLowerCase();
+                    var achado = usuarios.filter(function (u) {
+                        var uc = String(u.user_code || "").toLowerCase();
+                        var nm = String(u.nome || "").toLowerCase();
+                        return uc === q || (uc + " — " + nm) === q || String(u.userid) === q;
+                    })[0];
+                    if (achado) {
+                        uid = String(achado.userid);
+                    }
+                }
+            }
+            if (!uid) {
+                uid = String(oModel.getProperty("/matplanDados/useridSelecionado") || "");
+            }
+            if (uid) {
+                oModel.setProperty("/matplanDados/useridSelecionado", uid);
+                if (oCb && oCb.getSelectedKey() !== uid) {
+                    oCb.setSelectedKey(uid);
+                }
+            }
+            return uid;
+        },
+
+        _atualizarOpcoesGruposMatplan: function () {
+            var oModel = this._model();
+            var uid = String(oModel.getProperty("/matplanDados/useridSelecionado") || "");
+            var usuarios = oModel.getProperty("/matplanDados/usuarios") || [];
+            var grupos = oModel.getProperty("/matplanDados/grupos") || [];
+            var vinculos = oModel.getProperty("/matplanDados/vinculos") || [];
+
+            var uObj = usuarios.filter(function (u) { return String(u.userid) === uid; })[0];
+            oModel.setProperty("/matplanDados/usuarioSelecionadoEhSuper", !!(uObj && uObj.superuser));
+
+            var jaVinculados = {};
+            if (uid) {
+                vinculos.forEach(function (v) {
+                    if (String(v.userid) === uid) {
+                        jaVinculados[String(v.grupo_code)] = true;
+                    }
+                });
+            }
+
+            var gruposForm = grupos.map(function (g) {
+                var bJa = !!jaVinculados[String(g.code)];
+                return Object.assign({}, g, {
+                    _jaVinculado: bJa,
+                    _textoOpcao: g.name + " (" + g.code + ")" + (bJa ? " — já vinculado" : "")
+                });
+            });
+            oModel.setProperty("/matplanDados/gruposForm", gruposForm);
+        },
+
+        onSelecionarUsuarioMatplan: function () {
+            this._resolverUseridMatplan();
+            this._atualizarOpcoesGruposMatplan();
+            if (this._model().getProperty("/matplanDados/filtrarPeloSelecionado")) {
+                this.onFiltrarMatplanVinculos();
+            }
+        },
+
+        onSelecionarTodosPendentesMatplan: function () {
+            var uid = this._resolverUseridMatplan();
+            if (!uid) {
+                MessageToast.show("Selecione primeiro o usuário do SAP.");
+                return;
+            }
+            var gruposForm = this._model().getProperty("/matplanDados/gruposForm") || [];
+            var pendentes = gruposForm.filter(function (g) { return !g._jaVinculado; }).map(function (g) { return g.code; });
+            if (pendentes.length === 0) {
+                MessageToast.show("Este usuário já possui todos os clientes vinculados.");
+                return;
+            }
+            this._model().setProperty("/matplanDados/gruposSelecionados", pendentes);
+            var oMcb = this.byId("mcbMatplanGrupos");
+            if (oMcb) { oMcb.setSelectedKeys(pendentes); }
+            MessageToast.show(pendentes.length + " cliente(s) pendente(s) selecionado(s).");
+        },
+
+        onLimparSelecaoMatplan: function () {
+            this._model().setProperty("/matplanDados/gruposSelecionados", []);
+            var oMcb = this.byId("mcbMatplanGrupos");
+            if (oMcb) { oMcb.setSelectedKeys([]); }
+        },
+
+        onLimparFiltrosMatplan: function () {
+            var oModel = this._model();
+            oModel.setProperty("/matplanDados/busca", "");
+            oModel.setProperty("/matplanDados/filtroUsuario", "");
+            oModel.setProperty("/matplanDados/filtrarPeloSelecionado", false);
+            this.onFiltrarMatplanVinculos();
+        },
+
+        onFiltrarMatplanVinculos: function () {
+            var oModel = this._model();
+            var lista = oModel.getProperty("/matplanDados/vinculos") || [];
+            var q = String(oModel.getProperty("/matplanDados/busca") || "").trim().toLowerCase();
+            var fUid = String(oModel.getProperty("/matplanDados/filtroUsuario") || "");
+            var bSoSel = !!oModel.getProperty("/matplanDados/filtrarPeloSelecionado");
+            var uidSel = String(oModel.getProperty("/matplanDados/useridSelecionado") || "");
+
+            var filt = lista.filter(function (v) {
+                if (bSoSel && uidSel && String(v.userid) !== uidSel) { return false; }
+                if (fUid && String(v.userid) !== fUid) { return false; }
+                if (!q) { return true; }
+                return [v.code, v.userid, v.user_code, v.user_nome, v.grupo_code, v.grupo_nome].join(" ").toLowerCase().indexOf(q) >= 0;
+            });
+            oModel.setProperty("/matplanDados/vinculosFiltrados", filt);
+        },
+
+        _tratarErroMatplanSL: function (e) {
+            var msg = (e && e.message) || "Falha ao comunicar com a Service Layer.";
+            if (msg.indexOf("Sessão da Service Layer") >= 0) {
+                MessageBox.warning(msg);
+            } else {
+                MessageBox.error(msg);
+            }
+        },
+
+        onVincularMatplanClientes: function () {
+            var that = this;
+            var uid = this._resolverUseridMatplan();
+            if (!uid) {
+                MessageBox.warning("Selecione um usuário do SAP (OUSR) antes de vincular.");
+                return;
+            }
+            var oMcb = this.byId("mcbMatplanGrupos");
+            var aGrupos = (oMcb && oMcb.getSelectedKeys && oMcb.getSelectedKeys().length > 0)
+                ? oMcb.getSelectedKeys()
+                : (this._model().getProperty("/matplanDados/gruposSelecionados") || []);
+            if (!aGrupos || aGrupos.length === 0) {
+                MessageBox.warning("Selecione pelo menos um cliente (Grupo Econômico) para vincular.");
+                return;
+            }
+
+            var oPage = this.byId("page_usuarios_clientes");
+            if (oPage) {
+                oPage.setBusyIndicatorDelay(0);
+                oPage.setBusy(true);
+            }
+            window.PortalApp.vincularMatplanClientes(Number(uid), aGrupos).then(function (res) {
+                MessageToast.show((res && res.mensagem) || "Vínculo(s) gravado(s) via Service Layer!");
+                that.onLimparSelecaoMatplan();
+                that.onCarregarMatplanClientes();
+            }).catch(function (e) {
+                if (oPage) { oPage.setBusy(false); }
+                that._tratarErroMatplanSL(e);
+            });
+        },
+
+        onRemoverMatplanCliente: function (oEvent) {
+            var that = this;
+            var oVinc = oEvent.getSource().getBindingContext("session").getObject();
+            if (!oVinc || !oVinc.code) { return; }
+
+            MessageBox.confirm(
+                "Deseja remover na Service Layer o cliente \"" + (oVinc.grupo_nome || oVinc.grupo_code) + "\" do usuário \"" + (oVinc.user_code || oVinc.userid) + "\" (Code " + oVinc.code + ")?",
+                {
+                    title: "Remover Vínculo (@SPS_MATPLAN_CLIENTE)",
+                    actions: [MessageBox.Action.DELETE, MessageBox.Action.CANCEL],
+                    emphasizedAction: MessageBox.Action.DELETE,
+                    onClose: function (sAction) {
+                        if (sAction !== MessageBox.Action.DELETE) { return; }
+                        var oPage = that.byId("page_usuarios_clientes");
+                        if (oPage) {
+                            oPage.setBusyIndicatorDelay(0);
+                            oPage.setBusy(true);
+                        }
+                        window.PortalApp.removerMatplanCliente(oVinc.code).then(function (res) {
+                            MessageToast.show((res && res.mensagem) || "Vínculo removido via Service Layer!");
+                            that.onCarregarMatplanClientes();
+                        }).catch(function (e) {
+                            if (oPage) { oPage.setBusy(false); }
+                            that._tratarErroMatplanSL(e);
+                        });
+                    }
+                }
+            );
         },
 
         // ==================== SINCRONIZAÇÃO DIRETA SAP HANA ====================

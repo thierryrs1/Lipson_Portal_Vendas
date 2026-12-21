@@ -153,6 +153,14 @@ def _d(v):
     return gv.d_(v)      # data inválida -> 400 (nunca erro 500)
 
 
+# Credenciais Service Layer em memória por sessão (uid -> (login_sap, senha_sap)) — nunca persistem no banco em texto puro
+_CRED_SL_MEM: dict[int, tuple[str, str]] = {}
+
+
+def obter_credencial_sl_sessao(uid: int | None) -> tuple[str, str] | None:
+    return _CRED_SL_MEM.get(int(uid)) if uid else None
+
+
 # ------------------------------------------------------------------ login
 def _login_service_layer(s, login_orig: str, lg: str, senha: str):
     """Autentica na Service Layer do SAP; se válido, cria/atualiza o usuário local e sincroniza clientes via HANA."""
@@ -200,6 +208,8 @@ def login(request: Request, dados: dict = Body(...), s=Depends(get_db)):
             raise HTTPException(401, "Usuário ou senha incorretos.")
         u = u_sl
     _FALHAS.pop(("l", lg), None)
+    if login_orig and senha:
+        _CRED_SL_MEM[u.id] = (login_orig, senha)
     from . import sap_conector
     sap_conector.invalidar_cache_clientes_usuario(u.login)
     sincronizar_clientes_sap_usuario(u, s, forcar=True)
@@ -230,6 +240,8 @@ def _falhou(login_: str, ip: str):
 @app.post("/api/logout")
 def logout(request: Request, s=Depends(get_db)):
     uid = request.session.get("uid")
+    if uid:
+        _CRED_SL_MEM.pop(int(uid), None)
     u = s.get(db.Usuario, uid) if uid else None
     if u is not None and int(request.session.get("sv") or 0) == int(u.sessao_versao or 0):
         u.sessao_versao = int(u.sessao_versao or 0) + 1      # o cookie copiado antes do "Sair" deixa de valer
@@ -239,7 +251,11 @@ def logout(request: Request, s=Depends(get_db)):
 
 
 def _me(u, s):
+    from . import sap_conector
+    info_h = sap_conector.clientes_do_usuario_hana(s, u.login, forcar=False)
+    eh_super = bool(info_h.get("superuser")) if (info_h and info_h.get("existe_ousr")) else (u.perfil == "ADMIN")
     return dict(id=u.id, nome=u.nome, login=u.login, perfil=u.perfil, acesso_geral=u.acesso_geral,
+                superuser_sap=eh_super,
                 trocar_senha=u.trocar_senha,
                 clientes=[dict(id=c.id, nome=c.nome) for c in clientes_permitidos(u, s)])
 
@@ -1262,7 +1278,7 @@ def relatorio_cliente(iid: int, u=Depends(usuario_atual), s=Depends(get_db)):
 # ------------------------------------------------------------------ módulos extras (cada um em seu arquivo)
 import importlib as _il
 app.include_router(sim.router)
-for _mod in ("rotas_sugestoes", "rotas_comparacao", "rotas_gestor", "resumo_mensal", "rotas_sap", "rotas_impactos", "rotas_vencer"):
+for _mod in ("rotas_sugestoes", "rotas_comparacao", "rotas_gestor", "resumo_mensal", "rotas_sap", "rotas_impactos", "rotas_vencer", "rotas_usuarios_clientes"):
     try:
         app.include_router(_il.import_module(f".{_mod}", __package__).router)
     except ModuleNotFoundError as _e:

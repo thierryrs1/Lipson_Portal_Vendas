@@ -230,7 +230,8 @@ window.PortalApp = (function () {
             editaPrioGeral: ["PCP", "GESTOR", "ADMIN"].indexOf(p) >= 0 && podeEditar,
             podeSimular: ["COMERCIAL", "CUSTOS"].indexOf(p) < 0,
             gestor: ["ADMIN", "PCP", "GESTOR", "COMPRADOR"].indexOf(p) >= 0 || nCli > 1,
-            conexaoSap: p === "ADMIN"
+            conexaoSap: p === "ADMIN",
+            superuserSap: !!(u && u.superuser_sap)
         };
     }
 
@@ -949,6 +950,23 @@ window.PortalApp = (function () {
                 kpis: { todos: 0, perder: 0, usar: 0, granel: 0 }
             },
 
+            // Administração @SPS_MATPLAN_CLIENTE (somente SUPERUSER = 'Y')
+            matplanDados: {
+                usuarios: [],
+                usuariosForm: [],
+                opcoesFiltroUsuario: [{ key: "", text: "Todos os usuários com vínculo" }],
+                grupos: [],
+                gruposForm: [],
+                vinculos: [],
+                vinculosFiltrados: [],
+                useridSelecionado: "",
+                usuarioSelecionadoEhSuper: false,
+                gruposSelecionados: [],
+                filtroUsuario: "",
+                filtrarPeloSelecionado: false,
+                busca: ""
+            },
+
             // Visão do Gestor
             gestorDados: { clientes: [], meses: [] },
 
@@ -1085,6 +1103,20 @@ window.PortalApp = (function () {
             return request("/api/insumos-vencer" + qs);
         },
         obterGestorResumo: function () { return request("/api/gestor/resumo"); },
+
+        // Administração de Clientes por Usuário (@SPS_MATPLAN_CLIENTE via Service Layer)
+        obterMatplanClientes: function () {
+            return request("/api/admin/matplan-clientes");
+        },
+        vincularMatplanClientes: function (userid, grupos) {
+            return request("/api/admin/matplan-clientes", {
+                method: "POST",
+                body: JSON.stringify({ userid: Number(userid), grupos: grupos })
+            });
+        },
+        removerMatplanCliente: function (code) {
+            return request("/api/admin/matplan-clientes/" + encodeURIComponent(code), { method: "DELETE" });
+        },
 
         // Sincronização SAP HANA
         obterSapConfig: function () { return request("/api/admin/sap"); },

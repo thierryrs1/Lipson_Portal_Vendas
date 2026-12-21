@@ -1055,4 +1055,140 @@
         </content>
     </Page>
 
+    <!-- 10. ADMINISTRAÇÃO: CLIENTES POR USUÁRIO (@SPS_MATPLAN_CLIENTE VIA SERVICE LAYER) -->
+    <Page id="page_usuarios_clientes" title="Clientes por Usuário (SAP — @SPS_MATPLAN_CLIENTE)">
+        <headerContent>
+            <Button text="Atualizar lista do SAP" icon="sap-icon://refresh" press="onCarregarMatplanClientes"/>
+        </headerContent>
+        <content>
+            <VBox class="sapUiSmallMargin">
+                <MessageStrip
+                    text="Exclusivo para superusuários do SAP (SUPERUSER = 'Y' na OUSR). As inclusões e exclusões são gravadas diretamente via Service Layer no UDO SPS_MATPLAN_CLIENTE (@SPS_MATPLAN_CLIENTE) e atualizam imediatamente o dropdown de clientes do usuário vinculado."
+                    type="Information"
+                    showIcon="true"
+                    class="sapUiSmallMarginBottom"/>
+
+                <MessageStrip
+                    text="O usuário selecionado já possui SUPERUSER = 'Y' na OUSR do SAP, portanto ele já visualiza todos os grupos econômicos automaticamente."
+                    type="Warning"
+                    showIcon="true"
+                    visible="{= !!${session>/matplanDados/usuarioSelecionadoEhSuper} }"
+                    class="sapUiSmallMarginBottom"/>
+
+                <Panel headerText="Vincular clientes (@SPS_GRUPOECONOMICO) a um usuário do SAP (OUSR)" class="sapUiSmallMarginBottom">
+                    <content>
+                        <VBox class="sapUiTinyMargin">
+                            <HBox wrap="Wrap" alignItems="End">
+                                <VBox class="sapUiMediumMarginEnd sapUiTinyMarginBottom">
+                                    <Label text="1. Usuário do SAP (OUSR):" required="true" class="sapUiTinyMarginBottom"/>
+                                    <ComboBox id="cbMatplanUsuario"
+                                              width="360px"
+                                              placeholder="Digite ou selecione o usuário SAP..."
+                                              showSecondaryValues="true"
+                                              filterSecondaryValues="true"
+                                              selectedKey="{session>/matplanDados/useridSelecionado}"
+                                              items="{ path: 'session>/matplanDados/usuariosForm', length: 2000 }"
+                                              selectionChange="onSelecionarUsuarioMatplan"
+                                              change="onSelecionarUsuarioMatplan">
+                                        <core:ListItem key="{session>userid}"
+                                                       text="{session>user_code} — {session>nome}"
+                                                       additionalText="{session>_infoAdicional}"/>
+                                    </ComboBox>
+                                </VBox>
+
+                                <VBox class="sapUiMediumMarginEnd sapUiTinyMarginBottom">
+                                    <Label text="2. Clientes / Grupos Econômicos (@SPS_GRUPOECONOMICO):" required="true" class="sapUiTinyMarginBottom"/>
+                                    <MultiComboBox id="mcbMatplanGrupos"
+                                                   width="460px"
+                                                   placeholder="Selecione um ou mais clientes para vincular..."
+                                                   selectedKeys="{session>/matplanDados/gruposSelecionados}"
+                                                   items="{ path: 'session>/matplanDados/gruposForm', length: 2000 }">
+                                        <core:Item key="{session>code}" text="{session>_textoOpcao}"/>
+                                    </MultiComboBox>
+                                </VBox>
+
+                                <HBox alignItems="Center" class="sapUiTinyMarginBottom">
+                                    <Button text="Vincular na Service Layer"
+                                            type="Emphasized"
+                                            icon="sap-icon://add"
+                                            press="onVincularMatplanClientes"
+                                            class="sapUiTinyMarginEnd"/>
+                                    <Button text="Selecionar pendentes"
+                                            type="Transparent"
+                                            icon="sap-icon://multiselect-all"
+                                            tooltip="Seleciona todos os clientes ainda não vinculados a este usuário"
+                                            press="onSelecionarTodosPendentesMatplan"
+                                            class="sapUiTinyMarginEnd"/>
+                                    <Button text="Limpar seleção"
+                                            type="Transparent"
+                                            icon="sap-icon://clear-all"
+                                            press="onLimparSelecaoMatplan"/>
+                                </HBox>
+                            </HBox>
+                        </VBox>
+                    </content>
+                </Panel>
+
+                <Table id="tblMatplanVinculos"
+                       items="{ path: 'session>/matplanDados/vinculosFiltrados', length: 5000 }"
+                       sticky="ColumnHeaders,HeaderToolbar"
+                       growing="true"
+                       growingThreshold="100"
+                       noDataText="Nenhum vínculo encontrado em @SPS_MATPLAN_CLIENTE.">
+                    <headerToolbar>
+                        <OverflowToolbar>
+                            <Title text="Vínculos cadastrados em @SPS_MATPLAN_CLIENTE" level="H6"/>
+                            <ToolbarSpacer/>
+                            <SearchField width="270px"
+                                         placeholder="Buscar usuário, código ou cliente..."
+                                         value="{session>/matplanDados/busca}"
+                                         liveChange="onFiltrarMatplanVinculos"
+                                         search="onFiltrarMatplanVinculos"/>
+                            <Select width="240px"
+                                    selectedKey="{session>/matplanDados/filtroUsuario}"
+                                    items="{ path: 'session>/matplanDados/opcoesFiltroUsuario', length: 2000 }"
+                                    change="onFiltrarMatplanVinculos">
+                                <core:Item key="{session>key}" text="{session>text}"/>
+                            </Select>
+                            <CheckBox text="Só do usuário selecionado acima"
+                                      selected="{session>/matplanDados/filtrarPeloSelecionado}"
+                                      select="onFiltrarMatplanVinculos"/>
+                            <Button text="Limpar filtros"
+                                    type="Transparent"
+                                    icon="sap-icon://clear-filter"
+                                    press="onLimparFiltrosMatplan"/>
+                            <ObjectStatus text="{= (${session>/matplanDados/vinculosFiltrados} || []).length + ' vínculo(s)' }" state="Information"/>
+                        </OverflowToolbar>
+                    </headerToolbar>
+                    <columns>
+                        <Column width="115px"><Text text="Code"/></Column>
+                        <Column width="95px" hAlign="Center"><Text text="USERID"/></Column>
+                        <Column width="150px"><Text text="Usuário SAP"/></Column>
+                        <Column width="210px"><Text text="Nome do Usuário"/></Column>
+                        <Column width="125px"><Text text="Cód. Grupo"/></Column>
+                        <Column><Text text="Cliente (Grupo Econômico)"/></Column>
+                        <Column width="125px" hAlign="Center"><Text text="Ação"/></Column>
+                    </columns>
+                    <items>
+                        <ColumnListItem vAlign="Middle">
+                            <cells>
+                                <Text text="{session>code}" class="spsMono"/>
+                                <Text text="{session>userid}" class="spsNumText"/>
+                                <Text text="{session>user_code}" class="spsBoldText"/>
+                                <Text text="{session>user_nome}" class="spsTextSmall"/>
+                                <Text text="{session>grupo_code}" class="spsDepBadge"/>
+                                <Text text="{session>grupo_nome}" class="spsBoldText"/>
+                                <Button text="Remover"
+                                        icon="sap-icon://delete"
+                                        type="Reject"
+                                        tooltip="Excluir vínculo na Service Layer (SPS_MATPLAN_CLIENTE)"
+                                        press="onRemoverMatplanCliente"/>
+                            </cells>
+                        </ColumnListItem>
+                    </items>
+                </Table>
+            </VBox>
+        </content>
+    </Page>
+
 </core:FragmentDefinition>

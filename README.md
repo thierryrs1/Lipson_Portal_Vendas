@@ -24,6 +24,10 @@ Portal enxuto reconstruído em **SAP UI5 (via bootstrap `sap_horizon`)** focado 
 7. **Insumos a vencer** (lotes que vencem nos próximos 30 dias pela regra FEFO: KPIs clicáveis *Lotes a vencer*, *Vão perder*, *Usar primeiro* e *Granel a vencer*, colunas separadas de `Código Item` e `Depósito`, modal dos pedidos/PAs que usam cada lote e exportação Excel com abas `LOTES` e `PEDIDOS`).
 8. **Simular e ver impacto** (Modo Simulação Iniciar/Gravar/Descartar, Impacto das Prioridades, Sugestões Automáticas e Comparar Cargas).
 9. **Visão do Gestor** (consolidado de todos os clientes e meses).
+10. **Clientes por Usuário (Administração SAP — exclusivo `SUPERUSER = 'Y'`)**:
+    - Visível somente para superusuários do SAP (`OUSR."SUPERUSER" = 'Y'`);
+    - Seleciona qualquer usuário ativo da `OUSR` e um ou vários clientes de `@SPS_GRUPOECONOMICO` (`MultiComboBox`), gravando diretamente via **Service Layer** no UDO `SPS_MATPLAN_CLIENTE` (`POST /b1s/v1/SPS_MATPLAN_CLIENTE` e `DELETE /b1s/v1/SPS_MATPLAN_CLIENTE('{Code}')`);
+    - Invalida e sincroniza na hora o cache do dropdown de clientes do usuário vinculado e registra trilha de auditoria no portal.
 
 ## Serviço do Windows
 Execute `servico_node\instalar_servico.bat` como Administrador para registrar/iniciar o serviço Windows, e acesse `http://localhost:8014`.
