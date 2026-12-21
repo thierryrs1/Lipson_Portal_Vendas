@@ -9,10 +9,22 @@
                 <VBox class="spsLoginCard" alignItems="Center" width="340px">
                     <Image src="img/logo_sps.svg" width="160px" class="sapUiSmallMarginBottom"/>
                     <Text text="Análise de Carteira" class="spsLoginTitulo"/>
-                    <Input id="inpLogin" placeholder="Usuário" width="280px" submit="onLogin" class="spsLoginInput"/>
-                    <Input id="inpSenha" type="Password" placeholder="Senha" width="280px" submit="onLogin" class="spsLoginInput"/>
+                    <Input id="userInput"
+                           value="{login>/username}"
+                           valueState="{appView>/inputUserState}"
+                           placeholder="Usuário"
+                           width="280px"
+                           submit="onLoginPress"
+                           class="spsLoginInput"/>
+                    <Input id="passwordInput"
+                           type="Password"
+                           value="{login>/password}"
+                           placeholder="Senha"
+                           width="280px"
+                           submit="onLoginPress"
+                           class="spsLoginInput"/>
                     <Text text="Entre com usuário e senha" class="spsLoginDica"/>
-                    <Button text="Login" width="280px" press="onLogin" class="spsLoginBtn"/>
+                    <Button text="Login" width="280px" press="onLoginPress" class="spsLoginBtn"/>
                 </VBox>
             </FlexBox>
         </content>
