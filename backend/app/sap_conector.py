@@ -330,6 +330,71 @@ def _ler_hana(c: dict, abas: list[str], reportar: bool = True) -> dict:
     return out
 
 
+_cache_clientes_usr: dict[str, tuple[float, dict]] = {}
+
+
+def invalidar_cache_clientes_usuario(login_sap: str | None = None) -> None:
+    if login_sap:
+        _cache_clientes_usr.pop(login_sap.strip().lower(), None)
+    else:
+        _cache_clientes_usr.clear()
+
+
+def clientes_do_usuario_hana(s, login_sap: str, forcar: bool = False) -> dict | None:
+    """Executa sap/consultas/CLIENTES_USUARIO.sql no schema do SAP B1 (OUSR / @SPS_GRUPOECONOMICO / @SPS_MATPLAN_CLIENTE).
+    Devolve dict(superuser=bool, existe_ousr=bool, grupos=[(code, name), ...]) ou None se HANA não estiver configurado."""
+    lg_key = (login_sap or "").strip().lower()
+    if not lg_key:
+        return None
+    agora_ts = time.time()
+    if not forcar and lg_key in _cache_clientes_usr:
+        ts_ant, val_ant = _cache_clientes_usr[lg_key]
+        if agora_ts - ts_ant < 120:
+            return val_ant
+
+    c = config(s, com_senha=True)
+    if not c.get("hana_host") or not c.get("hana_usuario") or not c.get("hana_schema"):
+        return None
+    pasta = os.path.join(os.path.dirname(__file__), "..", "..", "sap", "consultas")
+    arq = os.path.join(pasta, "CLIENTES_USUARIO.sql")
+    if not os.path.isfile(arq):
+        return None
+
+    try:
+        from hdbcli import dbapi                # noqa: PLC0415
+    except ImportError:
+        return None
+
+    sql = open(arq, encoding="utf-8").read().strip()
+    con = dbapi.connect(address=c["hana_host"], port=int(c["hana_porta"]), user=c["hana_usuario"], password=c["hana_senha"])
+    try:
+        cur = con.cursor()
+        cur.execute(f'SET SCHEMA "{c["hana_schema"]}"')
+        cur.execute('SELECT "USER_CODE", "U_NAME", "SUPERUSER" FROM "OUSR" WHERE UPPER("USER_CODE") = UPPER(?)', (login_sap.strip(),))
+        row_u = cur.fetchone()
+        if not row_u:
+            res_vazio = dict(existe_ousr=False, superuser=False, user_code=login_sap.strip(), nome_sap="", grupos=[])
+            _cache_clientes_usr[lg_key] = (agora_ts, res_vazio)
+            return res_vazio
+
+        cur.execute(sql, (row_u[0],))
+        grupos = [(str(r[0] or "").strip(), str(r[1] or "").strip()) for r in cur.fetchall() if (r[0] or r[1])]
+        res = dict(
+            existe_ousr=True,
+            superuser=str(row_u[2] or "").upper() == "Y",
+            user_code=str(row_u[0]),
+            nome_sap=str(row_u[1] or row_u[0]).strip(),
+            grupos=grupos,
+        )
+        _cache_clientes_usr[lg_key] = (agora_ts, res)
+        cur.close()
+        return res
+    except Exception:                           # noqa: BLE001
+        return None
+    finally:
+        con.close()
+
+
 def buscar(c: dict, so_testar=False) -> dict:
     """{aba: [linhas]} lidas do SAP. so_testar = só faz o login e lê 1 página da 1ª consulta."""
     abas = [a for a in c["consultas"] if c["consultas"][a] and not (a in NAO_LIGADAS and c["consultas"][a] == CONSULTAS_PADRAO.get(a))]

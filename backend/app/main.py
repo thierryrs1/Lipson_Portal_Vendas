@@ -17,7 +17,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import db, exportacao as ex, gravacao as gv, impactos, servico, simulacao as sim
 from .auth import (PERFIS, checa_cliente, chave_sessao, clientes_permitidos, confere_senha, exige_admin,
-                   garantir_admin_inicial, get_db, hash_senha, usuario_atual)
+                   garantir_admin_inicial, get_db, hash_senha, sincronizar_clientes_sap_usuario, usuario_atual)
 from .auth import VEEM_TODOS as VEEM_TODOS_
 from .importacao import ErroImportacao, ler_arquivos, ler_lista_codigos
 
@@ -155,7 +155,7 @@ def _d(v):
 
 # ------------------------------------------------------------------ login
 def _login_service_layer(s, login_orig: str, lg: str, senha: str):
-    """Autentica na Service Layer do SAP; se válido, cria/atualiza o usuário local automaticamente."""
+    """Autentica na Service Layer do SAP; se válido, cria/atualiza o usuário local e sincroniza clientes via HANA."""
     from . import sap_conector
     c = sap_conector.config(s)
     if not c.get("url") or not c.get("company_db") or not login_orig or not senha:
@@ -166,15 +166,22 @@ def _login_service_layer(s, login_orig: str, lg: str, senha: str):
         sl.logout()
     except sap_conector.ErroSAP:
         return None
+    sap_conector.invalidar_cache_clientes_usuario(login_orig)
+    info_hana = sap_conector.clientes_do_usuario_hana(s, login_orig, forcar=True)
+    eh_super = bool(info_hana.get("superuser")) if (info_hana and info_hana.get("existe_ousr")) else True
+    perfil_ini = "ADMIN" if eh_super else "PLANEJADOR"
+    nome_ini = (info_hana.get("nome_sap") if info_hana and info_hana.get("nome_sap") else login_orig)[:120]
+
     u = s.scalar(select(db.Usuario).where(db.Usuario.login == lg))
     if u is None:
-        u = db.Usuario(login=lg, nome=login_orig, perfil="ADMIN", ativo=True,
+        u = db.Usuario(login=lg, nome=nome_ini, perfil=perfil_ini, acesso_geral=eh_super, ativo=True,
                        trocar_senha=False, senha_hash=hash_senha(senha))
         s.add(u)
     elif u.ativo:
         u.senha_hash = hash_senha(senha)
     s.commit()
     s.refresh(u)
+    sincronizar_clientes_sap_usuario(u, s, forcar=False)
     return u
 
 
@@ -193,6 +200,9 @@ def login(request: Request, dados: dict = Body(...), s=Depends(get_db)):
             raise HTTPException(401, "Usuário ou senha incorretos.")
         u = u_sl
     _FALHAS.pop(("l", lg), None)
+    from . import sap_conector
+    sap_conector.invalidar_cache_clientes_usuario(u.login)
+    sincronizar_clientes_sap_usuario(u, s, forcar=True)
     request.session["uid"] = u.id
     request.session["sv"] = int(u.sessao_versao or 0)
     return _me(u, s)
@@ -776,12 +786,41 @@ def _ultima(cid, s):
     return imp
 
 
+def _carteira_vazia(cli: db.Cliente | None, s) -> dict:
+    """Retorno limpo (HTTP 200) para grupos econômicos do @SPS_GRUPOECONOMICO que não possuem pedidos abertos na carga atual."""
+    tec = s.scalar(select(db.Cliente).where(db.Cliente.nome == servico.CARGA_GLOBAL))
+    g = s.scalar(select(db.Importacao).where(db.Importacao.cliente_id == tec.id).order_by(db.Importacao.id.desc()).limit(1)) if tec else None
+    dt_iso = g.data_base.isoformat() if g else dt.date.today().isoformat()
+    criado_iso = g.criado_em.isoformat(timespec="minutes") if g and g.criado_em else dt.datetime.now().isoformat(timespec="minutes")
+    return dict(
+        hoje=dt_iso,
+        sem_pedidos_abertos=True,
+        cliente_carga=cli.nome if cli else "",
+        kpis=dict(pas=0, no_prazo=0, atrasam_aguardam_pc=0, programacao_vencida=0, falta_comprar=0,
+                  produzidos=0, sem_data=0, priorizados=0, insumos=0, insumos_com_falta=0, pcs_atrasados=0),
+        painel=[],
+        insumos=[],
+        pedidos=dict(todos=[], atrasados=[]),
+        impacto=dict(resumo=[], linhas=[]),
+        pendentes=[],
+        importacao=dict(id=0, data_base=dt_iso, criado_em=criado_iso, usuario="", arquivo="", avisos=[]),
+    )
+
+
 @app.get("/api/clientes/{cid}/atual")
 def atual(cid: int, u=Depends(usuario_atual), s=Depends(get_db)):
     if cid == 0:                                   # "Todos os meus clientes"
-        return resultado(0, u, s)
-    checa_cliente(u, cid, s)
-    return resultado(_ultima(cid, s).id, u, s)
+        try:
+            return resultado(0, u, s)
+        except HTTPException as ex_http:
+            if ex_http.status_code == 404:
+                return _carteira_vazia(None, s)
+            raise
+    c = checa_cliente(u, cid, s)
+    imp = s.scalar(select(db.Importacao).where(db.Importacao.cliente_id == cid).order_by(db.Importacao.id.desc()).limit(1))
+    if not imp:
+        return _carteira_vazia(c, s)
+    return resultado(imp.id, u, s)
 
 
 def _ops(u, imp, s):

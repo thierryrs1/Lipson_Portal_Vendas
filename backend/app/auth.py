@@ -83,9 +83,83 @@ def exige_admin(u: db.Usuario = Depends(usuario_atual)) -> db.Usuario:
     return u
 
 
+def sincronizar_clientes_sap_usuario(u: db.Usuario, s, forcar: bool = False) -> dict | None:
+    """Consulta OUSR / @SPS_GRUPOECONOMICO / @SPS_MATPLAN_CLIENTE no SAP HANA (CLIENTES_USUARIO.sql),
+    garante que todos os grupos econômicos retornados existam na tabela `clientes` do portal e sincroniza
+    o perfil / carteira do usuário."""
+    from . import sap_conector
+    info = sap_conector.clientes_do_usuario_hana(s, u.login, forcar=forcar)
+    if not info or not info.get("existe_ousr"):
+        return None
+
+    todos_db = list(s.scalars(select(db.Cliente)))
+    por_grupo = {(c.grupo_economico or "").strip(): c for c in todos_db if (c.grupo_economico or "").strip()}
+    por_nome = {c.nome.strip().upper(): c for c in todos_db if c.nome}
+
+    mudou = False
+    permitidos_objs: list[db.Cliente] = []
+    vistos_nomes: set[str] = set()
+
+    for code, name in info["grupos"]:
+        if not name:
+            continue
+        nome_limpo = name.strip()[:120]
+        if nome_limpo.upper() in vistos_nomes:
+            continue
+        vistos_nomes.add(nome_limpo.upper())
+
+        c = por_grupo.get(code) if code else None
+        if c is None:
+            c = por_nome.get(nome_limpo.upper())
+        if c is None:
+            c = db.Cliente(nome=nome_limpo, grupo_economico=code or None, lt_producao_padrao=30, ativo=True)
+            s.add(c)
+            s.flush()
+            if code:
+                por_grupo[code] = c
+            por_nome[nome_limpo.upper()] = c
+            mudou = True
+        else:
+            if code and (c.grupo_economico or "").strip() != code:
+                c.grupo_economico = code
+                mudou = True
+            if not c.ativo and not c.nome.startswith("__"):
+                c.ativo = True
+                mudou = True
+        permitidos_objs.append(c)
+
+    eh_super = bool(info.get("superuser"))
+    novo_perfil = "ADMIN" if eh_super else (u.perfil if u.perfil != "ADMIN" else "PLANEJADOR")
+    if u.perfil != novo_perfil:
+        u.perfil = novo_perfil
+        mudou = True
+    if u.acesso_geral != eh_super:
+        u.acesso_geral = eh_super
+        mudou = True
+    if info.get("nome_sap") and (not u.nome or u.nome.lower() == u.login.lower()):
+        u.nome = info["nome_sap"][:120]
+        mudou = True
+
+    if not eh_super:
+        atuais_ids = {c.id for c in (u.clientes or [])}
+        novos_ids = {c.id for c in permitidos_objs}
+        if atuais_ids != novos_ids:
+            u.clientes = permitidos_objs
+            mudou = True
+
+    if mudou:
+        s.commit()
+
+    permitidos_objs.sort(key=lambda x: x.nome)
+    return dict(superuser=eh_super, clientes=permitidos_objs)
+
+
 def clientes_permitidos(u: db.Usuario, s) -> list[db.Cliente]:
+    sinc = sincronizar_clientes_sap_usuario(u, s, forcar=False)
+    if sinc is not None:
+        return [c for c in sinc["clientes"] if not c.nome.startswith("__")]
     q = select(db.Cliente).where(db.Cliente.ativo == True).order_by(db.Cliente.nome)  # noqa: E712
-    todos = list(s.scalars(q))
+    todos = [c for c in s.scalars(q) if not c.nome.startswith("__")]
     if u.perfil in VEEM_TODOS or u.acesso_geral:      # PCP programa, gestor e comprador veem todos
         return todos
     ids = {c.id for c in u.clientes}

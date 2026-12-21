@@ -502,12 +502,16 @@ window.PortalApp = (function () {
         });
 
         var dtBase = (dados.importacao && dados.importacao.data_base) ? fmtData(dados.importacao.data_base) : "—";
+        var bSemPedidos = !!dados.sem_pedidos_abertos;
+        var resumoTxt = bSemPedidos
+            ? ("Carteira de " + dtBase + " · sem pedidos em aberto")
+            : ("Carteira de " + dtBase + " · " + (dados.kpis.pas || 0) + " PAs");
         return {
-            temCarteira: true,
+            temCarteira: !bSemPedidos,
             todosClientes: !!dados.todos,
-            importacaoId: dados.importacao ? dados.importacao.id : null,
+            importacaoId: bSemPedidos ? null : (dados.importacao ? dados.importacao.id : null),
             importacaoInfo: dados.importacao || {},
-            resumoCarteiraTexto: "Carteira de " + dtBase + " · " + (dados.kpis.pas || 0) + " PAs",
+            resumoCarteiraTexto: resumoTxt,
             kpis: dados.kpis,
             kpisValor: kpisValor,
             alertasPainel: alertasPainel,
