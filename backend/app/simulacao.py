@@ -157,13 +157,18 @@ def sobrepor_insumos(aj: dict, ops) -> dict:
 
 
 # ------------------------------------------------------------------ rotas
-def _resumo(u, cid, s):
+def _resumo(u, cid, s, detalhado: bool = False):
     sm = _sim(u, cid, s)
     if not sm:
         return dict(ativa=False)
     ops = json.loads(sm.ops or "[]")
     out = dict(ativa=True, iniciada_em=sm.iniciada_em.isoformat(timespec="minutes"),
                mudancas=[dict(indice=i, tipo=o["tipo"], descricao=o["descricao"], quando=o.get("quando")) for i, o in enumerate(ops)])
+    # Ativação do modo simulação (ou rascunho ainda sem mudanças): retorna na hora (~10 ms) sem recalcular 2x a carga global nem comparar todos os PAs!
+    if not ops or not detalhado:
+        if not ops:
+            out.update(pas_melhoram=0, pas_pioram=0, alvos_sem_efeito=0, outros_clientes=[], dias_ganhos=0, dias_perdidos=0)
+        return out
     imp = s.scalar(select(db.Importacao).where(db.Importacao.cliente_id == cid).order_by(db.Importacao.id.desc()).limit(1))
     if imp is None:
         return out
@@ -189,9 +194,9 @@ def _resumo(u, cid, s):
 
 
 @router.get("/api/clientes/{cid}/simulacao")
-def simulacao(cid: int, u=Depends(usuario_atual), s=Depends(get_db)):
+def simulacao(cid: int, detalhado: bool = False, u=Depends(usuario_atual), s=Depends(get_db)):
     checa_cliente(u, cid, s)
-    return _resumo(u, cid, s)
+    return _resumo(u, cid, s, detalhado=detalhado)
 
 
 @router.post("/api/clientes/{cid}/simulacao")

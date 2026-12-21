@@ -336,7 +336,7 @@ def resultado(imp: db.Importacao, s, ops=None) -> dict:
         return filtrar(calculo_global(imp, s, ops), e_["cliente_carga"])
     if e_.get("clientes_ids"):                   # a importação global da carga SAP: mesmo cache (com a marca das decisões)
         return calculo_global(imp, s, ops)
-    chave = (imp.cliente_id, imp.id) if ops is None else \
+    chave = (imp.cliente_id, imp.id) if not ops else \
         (imp.cliente_id, imp.id, "sim", hashlib.sha1(json.dumps(ops, sort_keys=True, default=str).encode()).hexdigest())
     with _lock:
         if chave in _cache:
@@ -351,6 +351,8 @@ def resultado(imp: db.Importacao, s, ops=None) -> dict:
 def calculo_global(imp: db.Importacao, s, ops=None, prog_extra=None) -> dict:
     """Resultado SEM recorte: a carga SAP inteira (todos os clientes) ou a carteira da planilha.
     prog_extra = programação hipotética (prévia do PCP) — não vai para o cache."""
+    # Rascunho vazio (ops == []) produz exatamente o mesmo resultado do estado gravado (ops is None)
+    ops_efetivo = ops if ops else None
     e_ = _get_entradas_mem(imp)
     if prog_extra is not None:
         return _calcular(imp, s, ops, prog_extra)
@@ -358,14 +360,14 @@ def calculo_global(imp: db.Importacao, s, ops=None, prog_extra=None) -> dict:
         return resultado(imp, s, ops)
     if True:
         g, _eg, cids = base_da_carga(imp, s)
-        marca = None if ops is not None else _marca_cache.get(g.id)
-        if marca is None:
-            marca = hashlib.sha1(json.dumps([decisoes_gravadas(cids, s), ajustes_pc(cids, s), _ajustes_insumo(cids, s), ops,
-                                             [(p["pa"], p["pedido"], p["entrega_pdv"], p["ocorrencia"], p["data_programada"], p.get("data_inicio")) for p in programacoes(cids, s)],
-                                             sorted(s.scalars(select(db.MaterialEstado.chave).where(db.MaterialEstado.situacao.in_(("EM CASA", "COMPLETO COM PC")))))],
-                                            sort_keys=True, default=str).encode()).hexdigest()
-            if ops is None:
-                _marca_cache[g.id] = marca
+        marca_base = _marca_cache.get(g.id)
+        if marca_base is None:
+            marca_base = hashlib.sha1(json.dumps([decisoes_gravadas(cids, s), ajustes_pc(cids, s), _ajustes_insumo(cids, s), None,
+                                                  [(p["pa"], p["pedido"], p["entrega_pdv"], p["ocorrencia"], p["data_programada"], p.get("data_inicio")) for p in programacoes(cids, s)],
+                                                  sorted(s.scalars(select(db.MaterialEstado.chave).where(db.MaterialEstado.situacao.in_(("EM CASA", "COMPLETO COM PC")))))],
+                                                 sort_keys=True, default=str).encode()).hexdigest()
+            _marca_cache[g.id] = marca_base
+        marca = marca_base if ops_efetivo is None else hashlib.sha1(f"{marca_base}|{json.dumps(ops_efetivo, sort_keys=True, default=str)}".encode()).hexdigest()
         chave = ("carga", g.id, marca)
         with _lock:
             glob = _cache.get(chave)

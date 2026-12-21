@@ -1074,10 +1074,7 @@ window.PortalApp = (function () {
         // Simulação, Sugestões e Comparação
         obterSimulacao: function (cid) { return request("/api/clientes/" + cid + "/simulacao"); },
         iniciarSimulacao: function (cid) {
-            return request("/api/clientes/" + cid + "/simulacao", { method: "POST", body: "{}" }).then(function (r) {
-                invalidarCacheClientes(cid);
-                return r;
-            });
+            return request("/api/clientes/" + cid + "/simulacao", { method: "POST", body: "{}" });
         },
         gravarSimulacao: function (cid, extra) {
             return request("/api/clientes/" + cid + "/simulacao/gravar", { method: "POST", body: JSON.stringify(extra || {}) }).then(function (r) {

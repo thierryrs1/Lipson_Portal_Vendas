@@ -859,8 +859,9 @@ def resultado(iid: int, u=Depends(usuario_atual), s=Depends(get_db)):
     res_raw = servico.resultado(imp, s, ops)
     ve_todos = (u.perfil in VEEM_TODOS_ or bool(u.acesso_geral))
 
-    # Cache de resposta JSON já limpa e mascarada: trocar de cliente e voltar responde em ~1 ms
-    if ops is None:
+    # Cache de resposta JSON já limpa e mascarada: trocar de cliente (ou ativar simulação ainda sem mudanças) responde em ~1 ms
+    ops_vazio = not ops
+    if ops_vazio:
         escopo_usr = "ALL" if ve_todos else f"U{u.id}"
         nomes_chave = tuple(getattr(imp, "_nomes", ())) if iid == 0 else ()
         chave_resp = ("json_resp", iid, nomes_chave, res_raw.get("_chave_cache"), corte, escopo_usr)
@@ -881,7 +882,7 @@ def resultado(iid: int, u=Depends(usuario_atual), s=Depends(get_db)):
     out["importacao"] = dict(id=imp.id, data_base=imp.data_base.isoformat(), criado_em=imp.criado_em.isoformat(timespec="minutes"),
                              usuario=imp.usuario.nome, arquivo=imp.arquivo_nome, avisos=(imp.avisos or "").split("\n") if imp.avisos else [])
 
-    if ops is None:
+    if ops_vazio:
         from .mascara import de_usuario
         dados_limpos = out
         m_ = de_usuario(u, s)
@@ -896,7 +897,14 @@ def resultado(iid: int, u=Depends(usuario_atual), s=Depends(get_db)):
             servico._cache[chave_resp] = corpo_json
         return Response(corpo_json, media_type="application/json", headers={"x-portal-limpo": "1"})
 
-    return out
+    # Mesmo em simulação com mudanças, entrega o JSON já limpo com x-portal-limpo=1 para o middleware não reparsear e reserializar 2x
+    from .mascara import de_usuario
+    dados_limpos = out
+    m_ = de_usuario(u, s)
+    if m_ is not None:
+        dados_limpos = m_.aplica(dados_limpos)
+    corpo_sim = json.dumps(_limpa.tudo(dados_limpos, _limpa.re_clientes()), ensure_ascii=False, default=str).encode("utf-8")
+    return Response(corpo_sim, media_type="application/json", headers={"x-portal-limpo": "1"})
 
 
 @app.get("/api/importacoes/{iid}/extrato/{codigo}")

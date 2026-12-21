@@ -820,9 +820,9 @@
                     showIcon="true"
                     class="sapUiSmallMarginBottom"/>
 
-                <IconTabBar expandable="false" headerMode="Inline">
+                <IconTabBar expandable="false" headerMode="Inline" select="onTrocarSubAbaSimulador">
                     <items>
-                        <IconTabFilter text="Impacto das Prioridades" count="{= (${session>/impactoLinhas} || []).length }" icon="sap-icon://sort">
+                        <IconTabFilter key="impacto" text="Impacto das Prioridades" count="{= (${session>/impactoLinhas} || []).length }" icon="sap-icon://sort">
                             <Table items="{session>/impactoLinhas}" noDataText="Nenhuma prioridade manual alterou a ordem natural de entrega nesta carteira." growing="true" growingThreshold="50">
                                 <columns>
                                     <Column width="75px"><Text text="Fila"/></Column>
@@ -853,28 +853,35 @@
                             </Table>
                         </IconTabFilter>
 
-                        <IconTabFilter text="Sugestões Automáticas" count="{= (${session>/simularDados/sugestoes} || []).length }" icon="sap-icon://lightbulb">
-                            <Table items="{session>/simularDados/sugestoes}" noDataText="Nenhuma sugestão automática encontrada para esta carteira.">
-                                <columns>
-                                    <Column width="130px"><Text text="Tipo"/></Column>
-                                    <Column width="250px"><Text text="Sugestão"/></Column>
-                                    <Column><Text text="Ganho / Explicação"/></Column>
-                                    <Column width="120px"><Text text="Ação"/></Column>
-                                </columns>
-                                <items>
-                                    <ColumnListItem>
-                                        <cells>
-                                            <ObjectStatus text="{session>tipo}" state="Information"/>
-                                            <ObjectIdentifier title="{session>titulo}"/>
-                                            <Text text="{session>texto}"/>
-                                            <Button text="Aplicar" type="Emphasized" visible="{= !!${session>acao} }" press="onAplicarSugestaoMotor"/>
-                                        </cells>
-                                    </ColumnListItem>
-                                </items>
-                            </Table>
+                        <IconTabFilter key="sugestoes" text="Sugestões Automáticas" count="{= (${session>/simularDados/sugestoes} || []).length }" icon="sap-icon://lightbulb">
+                            <VBox>
+                                <OverflowToolbar class="sapUiTinyMarginBottom">
+                                    <Text text="Sugestões calculadas pelo motor MRP para antecipar entregas desta carteira"/>
+                                    <ToolbarSpacer/>
+                                    <Button text="Recalcular sugestões" icon="sap-icon://refresh" press="onCarregarSugestoesMotor"/>
+                                </OverflowToolbar>
+                                <Table items="{session>/simularDados/sugestoes}" noDataText="Nenhuma sugestão automática encontrada para esta carteira.">
+                                    <columns>
+                                        <Column width="130px"><Text text="Tipo"/></Column>
+                                        <Column width="250px"><Text text="Sugestão"/></Column>
+                                        <Column><Text text="Ganho / Explicação"/></Column>
+                                        <Column width="120px"><Text text="Ação"/></Column>
+                                    </columns>
+                                    <items>
+                                        <ColumnListItem>
+                                            <cells>
+                                                <ObjectStatus text="{session>tipo}" state="Information"/>
+                                                <ObjectIdentifier title="{session>titulo}"/>
+                                                <Text text="{session>texto}"/>
+                                                <Button text="Aplicar" type="Emphasized" visible="{= !!${session>acao} }" press="onAplicarSugestaoMotor"/>
+                                            </cells>
+                                        </ColumnListItem>
+                                    </items>
+                                </Table>
+                            </VBox>
                         </IconTabFilter>
 
-                        <IconTabFilter text="Comparar Cargas" icon="sap-icon://compare">
+                        <IconTabFilter key="comparar" text="Comparar Cargas" icon="sap-icon://compare">
                             <VBox>
                                 <Toolbar class="sapUiSmallMarginBottom">
                                     <Label text="Carga Anterior:"/>

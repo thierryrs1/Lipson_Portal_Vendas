@@ -1286,13 +1286,7 @@ sap.ui.define([
         // ==================== 7. SIMULAR E VER IMPACTO ====================
         onCarregarSimulador: function () {
             var oModel = this._model();
-            var iid = oModel.getProperty("/importacaoId");
             var cid = this._cid();
-            if (this._temImportacao(iid)) {
-                window.PortalApp.obterSugestoesCarteira(iid).then(function (r) {
-                    oModel.setProperty("/simularDados/sugestoes", (r && r.sugestoes) || []);
-                }).catch(function () {});
-            }
             if (cid && cid > 0) {
                 window.PortalApp.obterHistoricoCliente(cid).then(function (ls) {
                     var arr = ls || [];
@@ -1305,32 +1299,94 @@ sap.ui.define([
             }
         },
 
+        onCarregarSugestoesMotor: function () {
+            var oModel = this._model();
+            var iid = oModel.getProperty("/importacaoId");
+            if (!this._temImportacao(iid)) { return; }
+            var oPage = this.byId("page_simulador");
+            if (oPage) {
+                oPage.setBusyIndicatorDelay(0);
+                oPage.setBusy(true);
+            }
+            window.PortalApp.obterSugestoesCarteira(iid).then(function (r) {
+                oModel.setProperty("/simularDados/sugestoes", (r && r.sugestoes) || []);
+            }).catch(function (e) {
+                MessageToast.show(e.message || "Falha ao calcular sugestões.");
+            }).finally(function () {
+                if (oPage) { oPage.setBusy(false); }
+            });
+        },
+
+        onTrocarSubAbaSimulador: function (oEvent) {
+            var sKey = oEvent.getParameter("key");
+            if (sKey === "sugestoes") {
+                var aSug = this._model().getProperty("/simularDados/sugestoes") || [];
+                if (aSug.length === 0) {
+                    this.onCarregarSugestoesMotor();
+                }
+            }
+        },
+
         onIniciarSimulacao: function () {
-            var that = this;
+            var oModel = this._model();
+            var oView = this.getView();
             var cid = this._cid();
             if (!cid || cid <= 0) { MessageBox.warning("Selecione um cliente específico para entrar no Modo Simulação."); return; }
-            window.PortalApp.iniciarSimulacao(cid).then(function () {
+            if (oView) {
+                oView.setBusyIndicatorDelay(0);
+                oView.setBusy(true);
+            }
+            window.PortalApp.iniciarSimulacao(cid).then(function (sim) {
+                // Ativar simulação começa com 0 mudanças: os dados da carteira já exibidos na tela são idênticos!
+                oModel.setProperty("/simulacao", sim || { ativa: true, mudancas: [] });
                 MessageToast.show("Modo Simulação ativado!");
-                that._carregarCarteiraAtual(cid);
-            }).catch(function (e) { MessageBox.error(e.message); });
+            }).catch(function (e) {
+                MessageBox.error(e.message);
+            }).finally(function () {
+                if (oView) { oView.setBusy(false); }
+            });
         },
 
         onGravarSimulacao: function () {
             var that = this;
+            var oView = this.getView();
             var cid = this._cid();
+            if (oView) {
+                oView.setBusyIndicatorDelay(0);
+                oView.setBusy(true);
+            }
             window.PortalApp.gravarSimulacao(cid, { motivo: "Simulação aprovada no Portal UI5" }).then(function () {
+                that._model().setProperty("/simulacao", { ativa: false, mudancas: [] });
                 MessageBox.success("Alterações da simulação gravadas oficialmente!");
-                that._carregarCarteiraAtual(cid);
-            }).catch(function (e) { MessageBox.error(e.message); });
+                that._carregarCarteiraAtual(cid, true);
+            }).catch(function (e) {
+                if (oView) { oView.setBusy(false); }
+                MessageBox.error(e.message);
+            });
         },
 
         onDescartarSimulacao: function () {
             var that = this;
+            var oModel = this._model();
+            var oView = this.getView();
             var cid = this._cid();
+            var aMud = oModel.getProperty("/simulacao/mudancas") || [];
+            if (oView) {
+                oView.setBusyIndicatorDelay(0);
+                oView.setBusy(true);
+            }
             window.PortalApp.descartarSimulacao(cid).then(function () {
+                oModel.setProperty("/simulacao", { ativa: false, mudancas: [] });
                 MessageToast.show("Simulação descartada.");
-                that._carregarCarteiraAtual(cid);
-            }).catch(function (e) { MessageBox.error(e.message); });
+                if (aMud.length > 0) {
+                    that._carregarCarteiraAtual(cid, true);
+                } else if (oView) {
+                    oView.setBusy(false);
+                }
+            }).catch(function (e) {
+                if (oView) { oView.setBusy(false); }
+                MessageBox.error(e.message);
+            });
         },
 
         onAplicarSugestaoMotor: function (oEvent) {
