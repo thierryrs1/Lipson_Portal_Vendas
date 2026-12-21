@@ -22,12 +22,13 @@ sap.ui.define([
     "sap/m/SearchField",
     "sap/m/OverflowToolbar",
     "sap/m/ToolbarSpacer",
+    "sap/m/Popover",
     "sap/ui/model/Sorter",
     "sap/ui/model/Filter"
 ], function (
     Controller, Item, MessageToast, MessageBox, Dialog, Button, Label, Input, TextArea, Select,
     Text, Title, Panel, Table, Column, ColumnListItem, ObjectIdentifier, ObjectStatus,
-    VBox, HBox, SearchField, OverflowToolbar, ToolbarSpacer, Sorter, Filter
+    VBox, HBox, SearchField, OverflowToolbar, ToolbarSpacer, Popover, Sorter, Filter
 ) {
     "use strict";
 
@@ -134,25 +135,48 @@ sap.ui.define([
             var aTabelas = this.getView().findAggregatedObjects(true, function (oCtrl) {
                 return oCtrl.isA && oCtrl.isA("sap.m.Table");
             });
+            var that = this;
             aTabelas.forEach(function (oTable) {
                 if (oTable.data("spsSortInit")) { return; }
                 oTable.data("spsSortInit", true);
+
+                // Estado de filtros combinados por coluna nesta tabela (igual ao filterProperty do sap.ui.table.Table)
+                var mFiltrosColuna = {};
+                var sBuscaGeral = "";
+
+                var fnAplicarFiltrosTabela = function () {
+                    var oBind = oTable.getBinding("items");
+                    if (!oBind) { return; }
+                    var aFilters = [];
+                    if (sBuscaGeral) {
+                        aFilters.push(new Filter({
+                            path: "",
+                            test: function (oObj) {
+                                return JSON.stringify(oObj || {}).toLowerCase().indexOf(sBuscaGeral) >= 0;
+                            }
+                        }));
+                    }
+                    Object.keys(mFiltrosColuna).forEach(function (sPath) {
+                        var sVal = String(mFiltrosColuna[sPath] || "").trim().toLowerCase();
+                        if (!sVal) { return; }
+                        aFilters.push(new Filter({
+                            path: sPath,
+                            test: function (vCampo) {
+                                if (vCampo === null || vCampo === undefined) { return false; }
+                                return String(vCampo).toLowerCase().indexOf(sVal) >= 0;
+                            }
+                        }));
+                    });
+                    oBind.filter(aFilters);
+                };
 
                 if (!oTable.getHeaderToolbar() && oTable.getId().indexOf("tblPainelPedidos") < 0 && oTable.getId().indexOf("tblInsumosCompras") < 0 && oTable.getId().indexOf("tblPedidosExtrato") < 0 && oTable.getId().indexOf("tblInsumosVencer") < 0 && oTable.getId().indexOf("tblMatplanVinculos") < 0) {
                     var oSearch = new SearchField({
                         width: "260px",
                         placeholder: "Filtrar nesta tabela...",
                         liveChange: function (oEvt) {
-                            var sQ = String(oEvt.getParameter("newValue") || "").trim().toLowerCase();
-                            var oBind = oTable.getBinding("items");
-                            if (!oBind) { return; }
-                            if (!sQ) { oBind.filter([]); return; }
-                            oBind.filter([new Filter({
-                                path: "",
-                                test: function (oObj) {
-                                    return JSON.stringify(oObj || {}).toLowerCase().indexOf(sQ) >= 0;
-                                }
-                            })]);
+                            sBuscaGeral = String(oEvt.getParameter("newValue") || "").trim().toLowerCase();
+                            fnAplicarFiltrosTabela();
                         }
                     });
                     oTable.setHeaderToolbar(new OverflowToolbar({
@@ -187,15 +211,94 @@ sap.ui.define([
                     };
                     var sPath = fnExtrairPath(oCell);
                     if (!sPath) { return; }
+
+                    var sTituloBase = (oHdr.getText && oHdr.getText()) || "Coluna";
                     oHdr.addStyleClass("sapMPointer");
-                    oHdr.setTooltip("Duplo clique para ordenar");
-                    oHdr.attachBrowserEvent("dblclick", function () {
-                        var oBind = oTable.getBinding("items");
-                        if (!oBind) { return; }
-                        var bDesc = !oCol.data("spsDesc");
-                        oCol.data("spsDesc", bDesc);
-                        oBind.sort(new Sorter(sPath, bDesc));
-                    });
+                    oHdr.setTooltip("Clique para filtrar ou ordenar esta coluna");
+
+                    var fnAbrirMenuColuna = function () {
+                        var inpFiltro = new Input({
+                            width: "190px",
+                            placeholder: "Filter...",
+                            value: mFiltrosColuna[sPath] || "",
+                            liveChange: function (oEvt) {
+                                var sVal = oEvt.getParameter("value") || "";
+                                mFiltrosColuna[sPath] = sVal;
+                                if (oHdr.setText) {
+                                    oHdr.setText(sVal.trim() ? (sTituloBase + " ▽") : sTituloBase);
+                                }
+                                fnAplicarFiltrosTabela();
+                            },
+                            submit: function () {
+                                if (oPop && oPop.isOpen()) { oPop.close(); }
+                            }
+                        });
+
+                        var oPop = new Popover({
+                            placement: "Bottom",
+                            showHeader: false,
+                            contentWidth: "240px",
+                            content: new VBox({
+                                class: "sapUiTinyMargin",
+                                items: [
+                                    new HBox({
+                                        alignItems: "Center",
+                                        class: "sapUiTinyMarginBottom",
+                                        items: [
+                                            new sap.ui.core.Icon({ src: "sap-icon://filter", size: "0.9rem" }).addStyleClass("sapUiTinyMarginEnd"),
+                                            new Label({ text: "Filter", design: "Bold" }).addStyleClass("sapUiTinyMarginEnd"),
+                                            inpFiltro
+                                        ]
+                                    }),
+                                    new HBox({
+                                        justifyContent: "SpaceBetween",
+                                        items: [
+                                            new Button({
+                                                icon: "sap-icon://sort-ascending",
+                                                tooltip: "Ordenar crescente (A→Z)",
+                                                type: "Transparent",
+                                                press: function () {
+                                                    var oBind = oTable.getBinding("items");
+                                                    if (oBind) { oBind.sort(new Sorter(sPath, false)); }
+                                                    oPop.close();
+                                                }
+                                            }),
+                                            new Button({
+                                                icon: "sap-icon://sort-descending",
+                                                tooltip: "Ordenar decrescente (Z→A)",
+                                                type: "Transparent",
+                                                press: function () {
+                                                    var oBind = oTable.getBinding("items");
+                                                    if (oBind) { oBind.sort(new Sorter(sPath, true)); }
+                                                    oPop.close();
+                                                }
+                                            }),
+                                            new Button({
+                                                text: "Limpar",
+                                                type: "Transparent",
+                                                press: function () {
+                                                    delete mFiltrosColuna[sPath];
+                                                    if (oHdr.setText) { oHdr.setText(sTituloBase); }
+                                                    fnAplicarFiltrosTabela();
+                                                    oPop.close();
+                                                }
+                                            })
+                                        ]
+                                    })
+                                ]
+                            }),
+                            afterClose: function () {
+                                if (oPop && !oPop.bIsDestroyed) { oPop.destroy(); }
+                            }
+                        });
+                        that.getView().addDependent(oPop);
+                        oPop.openBy(oHdr);
+                        setTimeout(function () {
+                            if (inpFiltro && !inpFiltro.bIsDestroyed) { inpFiltro.focus(); }
+                        }, 60);
+                    };
+
+                    oHdr.attachBrowserEvent("click", fnAbrirMenuColuna);
                 });
             });
         },
