@@ -483,6 +483,9 @@ sap.ui.define([
 
         // ---- Modal [+] Detalhes do PA (explosão insumo a insumo + mensagem + decisões)
         onAbrirDetalhePA: function (oEvent) {
+            if (this._dlgDetalhePA && !this._dlgDetalhePA.bIsDestroyed) {
+                return;
+            }
             var that = this;
             var oModel = this._model();
             var oLinha = oEvent.getSource().getBindingContext("session").getObject();
@@ -545,11 +548,95 @@ sap.ui.define([
                 }));
             });
 
+            var bGravando = false;
+            var btnGravar = null;
+            var fnFecharDialog = function () {
+                if (dlg && !dlg.bIsDestroyed) {
+                    if (dlg.isOpen && dlg.isOpen()) {
+                        dlg.close();
+                    } else {
+                        dlg.destroy();
+                        dlg = null;
+                    }
+                }
+            };
+
+            var fnAbrirModalMotivoImpacto = function (d, extraAtual) {
+                var aMotivos = (d.motivos && d.motivos.length) ? d.motivos : [
+                    "Urgência comercial / pedido prioritário do cliente",
+                    "Antecipação solicitada pelo cliente",
+                    "Aproveitamento de lote / campanha de produção",
+                    "Falta parcial em outro pedido da fila",
+                    "Alinhamento PCP / Diretoria",
+                    "Outro"
+                ];
+                var selMotivo = new Select({
+                    width: "100%",
+                    items: aMotivos.map(function (m) { return new Item({ key: m, text: m }); })
+                });
+                var txtDet = new TextArea({
+                    rows: 2,
+                    width: "100%",
+                    value: inpObs.getValue() || "",
+                    placeholder: "Detalhe / justificativa (obrigatório se escolher 'Outro')"
+                });
+                var aLinhasPioram = (d.pioraram || []).slice(0, 8).map(function (p) {
+                    return "• " + (p.cliente ? (p.cliente + " · ") : "") + p.pa + " (Pedido " + window.PortalApp.pedCurto(p.pedido) + "): "
+                        + window.PortalApp.fmtData(p.antes) + " → " + window.PortalApp.fmtData(p.depois);
+                });
+                var sResumoImpacto = (d.erro || "Informe o motivo desta priorização.")
+                    + (aLinhasPioram.length ? ("\n\nLinhas impactadas:\n" + aLinhasPioram.join("\n")) : "");
+
+                var dlgMot = new Dialog({
+                    title: "Confirmar impacto e motivo da prioridade",
+                    contentWidth: "520px",
+                    content: new VBox({
+                        class: "sapUiSmallMargin",
+                        items: [
+                            new Text({ text: sResumoImpacto, class: "sapUiSmallMarginBottom" }),
+                            new Label({ text: "Motivo da priorização", required: true }),
+                            selMotivo,
+                            new Label({ text: "Observação / detalhe", class: "sapUiSmallMarginTop" }),
+                            txtDet
+                        ]
+                    }),
+                    beginButton: new Button({
+                        text: "Confirmar e Gravar",
+                        type: "Emphasized",
+                        press: function () {
+                            var sMot = selMotivo.getSelectedKey();
+                            var sDet = txtDet.getValue().trim();
+                            if (sMot === "Outro" && !sDet) {
+                                MessageToast.show("Escreva o detalhe para o motivo 'Outro'.");
+                                return;
+                            }
+                            dlgMot.close();
+                            fnEnviarDecisao(Object.assign({}, extraAtual, {
+                                motivo: sMot,
+                                observacao_motivo: sDet
+                            }));
+                        }
+                    }),
+                    endButton: new Button({
+                        text: "Cancelar",
+                        press: function () { dlgMot.close(); }
+                    }),
+                    afterClose: function () {
+                        if (dlgMot && !dlgMot.bIsDestroyed) { dlgMot.destroy(); }
+                    }
+                });
+                that.getView().addDependent(dlgMot);
+                dlgMot.open();
+            };
+
             var fnEnviarDecisao = function (extra) {
+                if (bGravando) { return; }
                 if (!cid || cid <= 0) {
                     MessageBox.warning("Selecione um cliente específico (ou uma linha com cliente identificado) para gravar decisões.");
                     return;
                 }
+                if (!dlg || dlg.bIsDestroyed) { return; }
+
                 var corpo = Object.assign({
                     pa: oLinha.pa,
                     pedido: oLinha.pedido_cliente,
@@ -563,32 +650,58 @@ sap.ui.define([
                     observacao: inpObs.getValue()
                 }, extra || {});
 
+                bGravando = true;
+                if (btnGravar && !btnGravar.bIsDestroyed) { btnGravar.setEnabled(false); }
+                dlg.setBusyIndicatorDelay(0);
+                dlg.setBusy(true);
+
                 window.PortalApp.salvarDecisaoPainel(cid, corpo).then(function (r) {
+                    bGravando = false;
+                    if (dlg && !dlg.bIsDestroyed) { dlg.setBusy(false); }
                     MessageToast.show((r && r.aviso) ? r.aviso : "Decisão gravada e carteira recalculada!");
-                    dlg.close();
-                    that._carregarCarteiraAtual(that._cid());
+                    fnFecharDialog();
+                    that._carregarCarteiraAtual(that._cid(), true);
                 }).catch(function (err) {
-                    var d = err.dados || {};
-                    if (err.status === 409 && d.precisa_renumerar) {
+                    bGravando = false;
+                    if (dlg && !dlg.bIsDestroyed) { dlg.setBusy(false); }
+                    if (btnGravar && !btnGravar.bIsDestroyed) { btnGravar.setEnabled(true); }
+
+                    var d = (err && err.dados) || {};
+                    if (err && err.status === 409 && d.precisa_renumerar) {
                         var listaTxt = (d.renumerar || []).map(function (x) {
                             return x.pa + " (" + window.PortalApp.pedCurto(x.pedido) + "): #" + x.de + " → #" + x.para;
                         }).join("\n");
-                        MessageBox.confirm("Esta prioridade já existe neste cliente. Deseja confirmar e renumerar?\n\n" + listaTxt, {
-                            onClose: function (sAction) {
-                                if (sAction === MessageBox.Action.OK) {
-                                    fnEnviarDecisao(Object.assign({}, extra, { confirma_renumerar: true }));
+                        setTimeout(function () {
+                            MessageBox.confirm("Esta prioridade já existe neste cliente. Deseja confirmar e renumerar?\n\n" + listaTxt, {
+                                onClose: function (sAction) {
+                                    if (sAction === MessageBox.Action.OK) {
+                                        setTimeout(function () {
+                                            fnEnviarDecisao(Object.assign({}, extra, { confirma_renumerar: true }));
+                                        }, 60);
+                                    }
                                 }
-                            }
-                        });
+                            });
+                        }, 40);
                         return;
                     }
-                    if (err.status === 409 && d.precisa_motivo) {
-                        fnEnviarDecisao(Object.assign({}, extra, { motivo: "Priorização alinhada com o cliente", observacao_motivo: inpObs.getValue() || "Priorização no Painel UI5" }));
+                    if (err && err.status === 409 && d.precisa_motivo) {
+                        setTimeout(function () {
+                            fnAbrirModalMotivoImpacto(d, extra);
+                        }, 60);
                         return;
                     }
-                    MessageBox.error(err.message || "Erro ao gravar decisão.");
+                    setTimeout(function () {
+                        MessageBox.error((err && err.message) || "Erro ao gravar decisão.");
+                    }, 40);
                 });
             };
+
+            btnGravar = new Button({
+                text: "Gravar Decisões",
+                type: "Emphasized",
+                icon: "sap-icon://save",
+                press: function () { fnEnviarDecisao({}); }
+            });
 
             dlg = new Dialog({
                 title: oLinha.pa + " — " + oLinha._produtoLimpo + " (Pedido " + oLinha._pedidoCurto + ")",
@@ -634,7 +747,7 @@ sap.ui.define([
                                     new VBox({ class: "sapUiSmallMarginEnd", items: [new Label({ text: "Situação do PA" }), selSit] }),
                                     new VBox({ class: "sapUiSmallMarginEnd", items: [new Label({ text: "LT Produção (d)" }), inpLt] }),
                                     new VBox({ class: "sapUiSmallMarginEnd", items: [new Label({ text: "Observação" }), inpObs] }),
-                                    new Button({ text: "Gravar Decisões", type: "Emphasized", icon: "sap-icon://save", press: function () { fnEnviarDecisao({}); } })
+                                    btnGravar
                                 ]
                             })
                         }),
@@ -642,9 +755,15 @@ sap.ui.define([
                         oTblIns
                     ]
                 }),
-                endButton: new Button({ text: "Fechar", press: function () { dlg.close(); } }),
-                afterClose: function () { dlg.destroy(); }
+                endButton: new Button({ text: "Fechar", press: fnFecharDialog }),
+                afterClose: function () {
+                    if (dlg && !dlg.bIsDestroyed) {
+                        dlg.destroy();
+                    }
+                    dlg = null;
+                }
             });
+            this._dlgDetalhePA = dlg;
             this.getView().addDependent(dlg);
             dlg.open();
         },
@@ -727,12 +846,16 @@ sap.ui.define([
                 beginButton: new Button({
                     text: "Gravar nova data",
                     type: "Emphasized",
-                    press: function () {
+                    press: function (oBtnEvt) {
+                        var oBtn = oBtnEvt.getSource();
                         var sNova = inpData.getValue().trim();
                         var sMot = selMot.getSelectedKey();
                         var sObs = inpObs.getValue().trim();
                         if (!sNova) { MessageToast.show("Informe a nova data."); return; }
                         if (sMot === "Outro" && !sObs) { MessageToast.show("Escreva o motivo na observação."); return; }
+                        oBtn.setEnabled(false);
+                        dlg.setBusyIndicatorDelay(0);
+                        dlg.setBusy(true);
                         window.PortalApp.alterarDataPV(cid, {
                             pa: oLinha.pa,
                             pedido: oLinha.pedido_cliente,
@@ -742,14 +865,23 @@ sap.ui.define([
                             motivo: sMot,
                             observacao: sObs
                         }).then(function (res) {
-                            dlg.close();
-                            that._carregarCarteiraAtual(that._cid());
-                            MessageBox.success((res.texto || "Data alterada!") + "\nMelhoram: " + (res.melhoraram || 0) + " · Pioram: " + (res.pioraram || 0));
-                        }).catch(function (e) { MessageBox.error(e.message); });
+                            if (dlg && !dlg.bIsDestroyed) {
+                                dlg.setBusy(false);
+                                if (dlg.isOpen && dlg.isOpen()) { dlg.close(); }
+                            }
+                            that._carregarCarteiraAtual(that._cid(), true);
+                            setTimeout(function () {
+                                MessageBox.success((res.texto || "Data alterada!") + "\nMelhoram: " + (res.melhoraram || 0) + " · Pioram: " + (res.pioraram || 0));
+                            }, 80);
+                        }).catch(function (e) {
+                            if (dlg && !dlg.bIsDestroyed) { dlg.setBusy(false); }
+                            if (oBtn && !oBtn.bIsDestroyed) { oBtn.setEnabled(true); }
+                            setTimeout(function () { MessageBox.error(e.message); }, 40);
+                        });
                     }
                 }),
-                endButton: new Button({ text: "Cancelar", press: function () { dlg.close(); } }),
-                afterClose: function () { dlg.destroy(); }
+                endButton: new Button({ text: "Cancelar", press: function () { if (dlg && !dlg.bIsDestroyed && dlg.isOpen()) { dlg.close(); } } }),
+                afterClose: function () { if (dlg && !dlg.bIsDestroyed) { dlg.destroy(); } }
             });
             this.getView().addDependent(dlg);
             dlg.open();
