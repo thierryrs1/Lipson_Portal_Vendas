@@ -7,6 +7,7 @@ Portal enxuto reconstruído em **SAP UI5 (via bootstrap `sap_horizon`)** focado 
 - `frontend/`: Aplicação SAP UI5 Bootstrap (`index.html`, `favicon.ico`, `manifest.json`, `Component.js`, `app.js`, `base/Validator.js`, `controller/BaseController.js`, `view/Login.view.xml`, `view/Main.view.xml`, `view/fragments/GrupoAnalise.fragment.xml` e Controllers no padrão SPS), com toda a lógica HTTP/MRP centralizada em `app.js` (`window.PortalApp`).
 - `sap/consultas/`: As **13 consultas SQL** essenciais do motor MRP da Análise de Carteira (`PEDIDOS`, `OP_POSICOES`, `OP_COMPONENTES`, `ESTRUTURA`, `COMPRAS`, `ITENS`, `LEAD_TIME`, `DEPOSITOS`, `ESTOQUE`, `EMPENHO`, `ITEM_DEPOSITO`, `CODIGO_CLIENTE`, `CLIENTES`) + `CLIENTES_USUARIO.sql` (regra de permissão do dropdown de clientes via `OUSR`, `@SPS_GRUPOECONOMICO` e `@SPS_MATPLAN_CLIENTE`).
 - `sap/DDL_PORTAL_HANA.sql`: Script DDL único do **SAP HANA** (`CREATE COLUMN TABLE`, índices e triggers no schema `"SPSPortalMateriais"`) contendo todas as 42 tabelas operacionais/históricas do Portal + 3 tabelas analíticas abertas (`mrp_resultado_painel`, `mrp_resultado_insumos`, `mrp_resultado_explosao`) atualizadas automaticamente para relatórios SQL / BI / Crystal Reports.
+- `docs/MANUAL_FUNCIONAL_E_CALCULOS.md`: **Documentação Funcional, Regras de Negócio (R1 a R8, FEFO) e Fórmulas Matemáticas completas** do motor MRP e de todas as 10 abas do portal.
 - `servico_node/`: Instalador de Serviço do Windows via Node.js (`node-windows`) na porta `8014`.
 
 ## Telas Implementadas (Aba Análise)
