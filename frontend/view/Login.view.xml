@@ -7,7 +7,7 @@
         <content>
             <FlexBox alignItems="Center" justifyContent="Center" height="100%" class="spsLoginWrap">
                 <VBox class="spsLoginCard" alignItems="Center" width="340px">
-                    <Image src="img/logo_sps.svg" width="160px" class="sapUiSmallMarginBottom"/>
+                    <Image src="img/logo.png" width="12rem" class="sapUiSmallMargin"/>
                     <Text text="Análise de Carteira" class="spsLoginTitulo"/>
                     <Input id="userInput"
                            value="{login>/username}"
