@@ -17,9 +17,19 @@ sap.ui.define(
 
                 // Model para controlar os estados da view
                 const oViewModel = new JSONModel({
-                    inputUserState: "None"
+                    inputUserState: "None",
+                    dbSchema: ""
                 });
                 this.setModel(oViewModel, "appView");
+
+                // Exibe na tela de login em qual base/schema SAP o portal está conectado
+                if (window.PortalApp && window.PortalApp.obterInfoBase) {
+                    window.PortalApp.obterInfoBase().then((info) => {
+                        if (info && info.db_schema) {
+                            oViewModel.setProperty("/dbSchema", `Base: ${info.db_schema}`);
+                        }
+                    }).catch(() => {});
+                }
 
                 // Cria o model de login para guardar os dados digitados na view
                 const oLogin = new JSONModel({

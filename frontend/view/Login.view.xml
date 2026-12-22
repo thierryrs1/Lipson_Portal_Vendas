@@ -25,6 +25,7 @@
                            class="spsLoginInput"/>
                     <Text text="Entre com usuário e senha" class="spsLoginDica"/>
                     <Button text="Login" width="280px" press="onLoginPress" class="spsLoginBtn"/>
+                    <Text text="{appView>/dbSchema}" visible="{= !!${appView>/dbSchema} }" class="spsLoginSchema"/>
                 </VBox>
             </FlexBox>
         </content>

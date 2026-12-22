@@ -1025,6 +1025,7 @@ window.PortalApp = (function () {
         baixarUrl: baixarUrl,
 
         // Autenticação
+        obterInfoBase: function () { return request("/api/info-base"); },
         login: function (login, senha) {
             return request("/api/login", { method: "POST", body: JSON.stringify({ login: login, senha: senha }) });
         },

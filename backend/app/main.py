@@ -924,6 +924,15 @@ def salvar_decisao(cid: int, dados: dict = Body(...), u=Depends(usuario_atual), 
     return _gravar_decisoes(cid, [n], dados, u, s)
 
 
+@app.get("/api/info-base")
+def info_base(s=Depends(get_db)):
+    """Informação pública mínima exibida na tela de login (qual base/schema SAP está conectada)."""
+    from . import sap_conector
+    c = sap_conector.config(s, com_senha=False)
+    schema = (c.get("hana_schema") or c.get("company_db") or os.environ.get("DB_SCHEMA") or "").strip()
+    return dict(db_schema=schema)
+
+
 @app.get("/api/conferencia-carga")
 def conferencia_da_carga(u=Depends(usuario_atual), s=Depends(get_db)):
     """WEB48: resultado da conferência automática da última carga (Validação da Carga SAP)."""
