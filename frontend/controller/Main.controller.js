@@ -1006,10 +1006,15 @@ sap.ui.define([
         // ==================== 3. RESUMO DE INSUMOS POR MÊS ====================
         onCarregarResumoMensal: function () {
             var oModel = this._model();
+            var oPage = this.byId("page_resumo");
             var iid = oModel.getProperty("/importacaoId");
             if (!this._temImportacao(iid)) { return; }
             var base = oModel.getProperty("/resumoMensalDados/base") || "necessidade";
             var valor = oModel.getProperty("/resumoMensalDados/valor") || "necessidade";
+            if (oPage) {
+                oPage.setBusyIndicatorDelay(0);
+                oPage.setBusy(true);
+            }
             window.PortalApp.obterResumoMensal(iid, base, valor).then(function (r) {
                 var meses = (r && r.meses) || [];
                 var linhas = ((r && r.linhas) || []).map(function (l) {
@@ -1027,7 +1032,11 @@ sap.ui.define([
                 });
                 oModel.setProperty("/resumoMensalDados/mesesTexto", meses.map(window.PortalApp.rotMes).join(", ") || "—");
                 oModel.setProperty("/resumoMensalDados/linhas", linhas);
-            }).catch(function () {});
+            }).catch(function (e) {
+                MessageToast.show((e && e.message) || "Erro ao carregar Resumo de Insumos por Mês.");
+            }).finally(function () {
+                if (oPage) { oPage.setBusy(false); }
+            });
         },
 
         onExportarResumoMensalExcel: function () {
@@ -1264,11 +1273,20 @@ sap.ui.define([
         // ==================== 5. PEDIDOS DE COMPRA ====================
         onCarregarAjustesPC: function () {
             var oModel = this._model();
+            var oPage = this.byId("page_pedidos");
             var cid = this._cid();
             if (cid && cid > 0) {
+                if (oPage) {
+                    oPage.setBusyIndicatorDelay(0);
+                    oPage.setBusy(true);
+                }
                 window.PortalApp.listarAjustesPC(cid).then(function (aj) {
                     oModel.setProperty("/ajustesPC", aj || []);
-                }).catch(function () {});
+                }).catch(function (e) {
+                    MessageToast.show((e && e.message) || "Erro ao carregar ajustes de PC.");
+                }).finally(function () {
+                    if (oPage) { oPage.setBusy(false); }
+                });
             } else {
                 oModel.setProperty("/ajustesPC", []);
             }
@@ -1533,6 +1551,7 @@ sap.ui.define([
 
         onCompararImportacoes: function () {
             var oModel = this._model();
+            var oPage = this.byId("page_simulador");
             var cid = this._cid();
             var deId = oModel.getProperty("/simularDados/compDe");
             var paraId = oModel.getProperty("/simularDados/compPara");
@@ -1540,29 +1559,46 @@ sap.ui.define([
                 MessageToast.show("Selecione um cliente específico e duas cargas para comparar.");
                 return;
             }
+            if (oPage) {
+                oPage.setBusyIndicatorDelay(0);
+                oPage.setBusy(true);
+            }
             window.PortalApp.compararImportacoes(cid, deId, paraId).then(function (r) {
                 var res = ((r && r.resumo) || []).map(function (t) {
                     return typeof t === "string" ? { texto: t } : t;
                 });
                 oModel.setProperty("/simularDados/comparacaoResumo", res);
-            }).catch(function (e) { MessageBox.error(e.message); });
+            }).catch(function (e) {
+                MessageBox.error(e.message);
+            }).finally(function () {
+                if (oPage) { oPage.setBusy(false); }
+            });
         },
 
         // ==================== 9. INSUMOS A VENCER ====================
         onCarregarInsumosVencer: function () {
             var that = this;
             var oModel = this._model();
+            var oPage = this.byId("page_vencer");
             var bTodos = !!oModel.getProperty("/todosClientes");
             var bEscopo = !!oModel.getProperty("/vencerDados/escopoCliente");
             var cid = (!bTodos && bEscopo) ? this._cid() : null;
 
+            if (oPage) {
+                oPage.setBusyIndicatorDelay(0);
+                oPage.setBusy(true);
+            }
             window.PortalApp.obterInsumosVencer(cid).then(function (resp) {
                 var proc = window.PortalApp.processarInsumosVencer(resp);
                 oModel.setProperty("/vencerDados/dias", proc.dias);
                 oModel.setProperty("/vencerDados/itens", proc.itens);
                 oModel.setProperty("/vencerDados/kpis", proc.kpis);
                 that.onFiltrarInsumosVencer();
-            }).catch(function (e) { MessageToast.show(e.message); });
+            }).catch(function (e) {
+                MessageToast.show(e.message);
+            }).finally(function () {
+                if (oPage) { oPage.setBusy(false); }
+            });
         },
 
         _setSituacaoVencer: function (sSit) {
