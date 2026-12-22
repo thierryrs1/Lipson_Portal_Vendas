@@ -329,10 +329,7 @@ sap.ui.define([
                     }).catch(function () {});
                 }
                 var sSalva = localStorage.getItem("sps_aba_atual");
-                if (sSalva === "usuarios_clientes" && !u.superuser_sap) {
-                    sSalva = "painel";
-                }
-                if (sSalva === "usuarios_perfis" && !u.superuser_sap && u.perfil !== "ADMIN" && u.perfil !== "GESTOR") {
+                if ((sSalva === "usuarios_clientes" || sSalva === "usuarios_perfis") && !u.superuser_sap && u.perfil !== "ADMIN" && u.perfil !== "GESTOR") {
                     sSalva = "painel";
                 }
                 var sInicial = (sSalva && MAPA_PAGINAS[sSalva]) ? sSalva : "painel";

@@ -81,7 +81,7 @@ def _abrir_service_layer(u: db.Usuario, s) -> sap_conector.ServiceLayer:
 
 @router.get("/api/admin/matplan-clientes")
 def listar_matplan_clientes(u=Depends(usuario_atual), s=Depends(get_db)):
-    _exigir_superuser_sap(u, s)
+    _exigir_superuser_ou_gestor(u, s)
     con, cur = _con_hana_sap(s)
     try:
         cur.execute("""
@@ -148,7 +148,7 @@ def listar_matplan_clientes(u=Depends(usuario_atual), s=Depends(get_db)):
 def adicionar_matplan_clientes(dados: dict = Body(...), u=Depends(usuario_atual), s=Depends(get_db)):
     """Cria 1 ou vários vínculos no UDO `SPS_MATPLAN_CLIENTE` via Service Layer (`POST /b1s/v1/SPS_MATPLAN_CLIENTE`).
     Aceita {userid: 179, grupos: ["00000057", "00000105"]}."""
-    _exigir_superuser_sap(u, s)
+    _exigir_superuser_ou_gestor(u, s)
     try:
         userid = int(dados.get("userid"))
     except (TypeError, ValueError):
@@ -244,7 +244,7 @@ def adicionar_matplan_clientes(dados: dict = Body(...), u=Depends(usuario_atual)
 @router.delete("/api/admin/matplan-clientes/{code}")
 def remover_matplan_cliente(code: str, u=Depends(usuario_atual), s=Depends(get_db)):
     """Remove um vínculo do UDO `SPS_MATPLAN_CLIENTE` via Service Layer (`DELETE /b1s/v1/SPS_MATPLAN_CLIENTE('{code}')`)."""
-    _exigir_superuser_sap(u, s)
+    _exigir_superuser_ou_gestor(u, s)
     code_limpo = str(code or "").strip()
     if not code_limpo:
         raise HTTPException(400, "Código do vínculo inválido.")
