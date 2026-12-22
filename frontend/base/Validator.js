@@ -1,8 +1,10 @@
 sap.ui.define([
     "sap/ui/base/Object",
-    "sap/ui/core/ValueState"
-], function (BaseObject, ValueState) {
+    "sap/ui/core/library"
+], function (BaseObject, coreLibrary) {
     "use strict";
+
+    var ValueState = coreLibrary.ValueState;
 
     return BaseObject.extend("sps.portal.base.Validator", {
         /**

@@ -1285,7 +1285,7 @@
                                 <Select width="225px"
                                         selectedKey="{session>perfil}"
                                         enabled="{= !${session>superuser} }"
-                                        items="{session>/matplanDados/perfis}">
+                                        items="{ path: 'session>/matplanDados/perfis', templateShareable: false }">
                                     <core:Item key="{session>key}" text="{session>text}"/>
                                 </Select>
                                 <Button text="Salvar"
