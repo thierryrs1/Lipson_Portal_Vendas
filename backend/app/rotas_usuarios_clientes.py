@@ -9,6 +9,7 @@ Exclusivo para usuários com `SUPERUSER = 'Y'` na `OUSR` do SAP Business One:
 from __future__ import annotations
 
 import json
+import os
 import threading
 
 from fastapi import APIRouter, Body, Depends, HTTPException
@@ -79,19 +80,19 @@ def _abrir_service_layer(u: db.Usuario, s) -> sap_conector.ServiceLayer:
     return sl
 
 
+def _ler_sql_consulta(nome_arquivo: str) -> str:
+    pasta = os.path.join(os.path.dirname(__file__), "..", "..", "sap", "consultas")
+    caminho = os.path.join(pasta, nome_arquivo)
+    with open(caminho, encoding="utf-8") as arq:
+        return arq.read().strip()
+
+
 @router.get("/api/admin/matplan-clientes")
 def listar_matplan_clientes(u=Depends(usuario_atual), s=Depends(get_db)):
     _exigir_superuser_ou_gestor(u, s)
     con, cur = _con_hana_sap(s)
     try:
-        cur.execute("""
-            SELECT "USERID", "USER_CODE", COALESCE("U_NAME", "USER_CODE") AS "NOME",
-                   IFNULL("SUPERUSER", 'N') AS "SUPERUSER",
-                   COALESCE(NULLIF(TRIM("U_SPS_PerfilMatPlan"), ''), 'CONSULTA') AS "PERFIL"
-            FROM "OUSR"
-            WHERE IFNULL("Locked", 'N') <> 'Y'
-            ORDER BY UPPER("USER_CODE")
-        """)
+        cur.execute(_ler_sql_consulta("USUARIOS_PERFIS.sql"))
         usuarios = [
             dict(
                 userid=int(r[0]),
@@ -299,14 +300,7 @@ def listar_usuarios_perfis(u=Depends(usuario_atual), s=Depends(get_db)):
     _exigir_superuser_ou_gestor(u, s)
     con, cur = _con_hana_sap(s)
     try:
-        cur.execute("""
-            SELECT "USERID", "USER_CODE", COALESCE("U_NAME", "USER_CODE") AS "NOME",
-                   IFNULL("SUPERUSER", 'N') AS "SUPERUSER",
-                   COALESCE(NULLIF(TRIM("U_SPS_PerfilMatPlan"), ''), 'CONSULTA') AS "PERFIL"
-            FROM "OUSR"
-            WHERE IFNULL("Locked", 'N') <> 'Y'
-            ORDER BY UPPER("USER_CODE")
-        """)
+        cur.execute(_ler_sql_consulta("USUARIOS_PERFIS.sql"))
         usuarios = [
             dict(
                 userid=int(r[0]),

@@ -17,6 +17,7 @@ BEGIN
             "@SPS_GRUPOECONOMICO" T1
         WHERE
             UPPER(T0."USER_CODE") = UPPER(:usuario)
+            AND LENGTH(T0."USER_CODE") <= 20
         ORDER BY
             2;
 
@@ -33,6 +34,7 @@ BEGIN
             "@SPS_GRUPOECONOMICO" T2 ON T1."U_SPS_GrpEcon" = T2."Code"
         WHERE
             UPPER(T0."USER_CODE") = UPPER(:usuario)
+            AND LENGTH(T0."USER_CODE") <= 20
         ORDER BY
             2;
 
