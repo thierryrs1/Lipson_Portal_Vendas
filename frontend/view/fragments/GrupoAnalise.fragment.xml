@@ -340,18 +340,20 @@
                 <MessageStrip text="Meses da carteira: {session>/resumoMensalDados/mesesTexto}" type="Information" showIcon="true" class="sapUiSmallMarginBottom"/>
                 <Table items="{session>/resumoMensalDados/linhas}" sticky="ColumnHeaders" noDataText="Sem dados mensais para esta carteira." growing="true" growingThreshold="50">
                     <columns>
-                        <Column width="120px"><Text text="Código"/></Column>
-                        <Column width="95px"><Text text="Depósito"/></Column>
-                        <Column width="230px"><Text text="Descrição"/></Column>
-                        <Column width="50px" hAlign="Center"><Text text="UM"/></Column>
-                        <Column width="95px" hAlign="End"><Text text="Disponível"/></Column>
-                        <Column width="95px" hAlign="End"><Text text="PCs"/></Column>
-                        <Column width="105px" hAlign="End"><Text text="Necessidade"/></Column>
-                        <Column width="100px" hAlign="End"><Text text="Comprar"/></Column>
-                        <Column><Text text="Valores mês a mês"/></Column>
+                        <Column width="115px"><Text text="Código"/></Column>
+                        <Column width="82px"><Text text="Depósito"/></Column>
+                        <Column><Text text="Descrição"/></Column>
+                        <Column width="46px" hAlign="Center"><Text text="UM"/></Column>
+                        <Column width="115px" hAlign="End"><Text text="Disponível"/></Column>
+                        <Column width="108px" hAlign="End"><Text text="PCs"/></Column>
+                        <Column width="118px" hAlign="End"><Text text="Necessidade"/></Column>
+                        <Column width="118px" hAlign="End"><Text text="Comprar"/></Column>
+                        <Column width="115px" hAlign="Center"><Text text="Meses"/></Column>
+                        <Column width="150px"><Text text="1ª Falta / Mês"/></Column>
+                        <Column width="115px" hAlign="Center"><Text text="Mês a mês"/></Column>
                     </columns>
                     <items>
-                        <ColumnListItem type="Active" vAlign="Middle" press="onAbrirExtratoDeItem">
+                        <ColumnListItem type="Active" vAlign="Middle" press="onAbrirMesesInsumo">
                             <cells>
                                 <Text text="{session>_codItem}" class="spsMono"/>
                                 <Text text="{session>_deposito}" class="spsDepBadge"/>
@@ -361,7 +363,9 @@
                                 <Text text="{path: 'session>pedidos', formatter: 'window.PortalApp.fmtNum'}" class="spsNumText"/>
                                 <Text text="{path: 'session>necessidade_total', formatter: 'window.PortalApp.fmtNum'}" class="spsNumText"/>
                                 <Text text="{path: 'session>comprar_total', formatter: 'window.PortalApp.fmtNum'}" class="{= (${session>comprar_total} || 0) > 0 ? 'spsNumRed' : 'spsNumGreen' }"/>
-                                <Text text="{session>_mesesResumo}" class="spsTextSmall"/>
+                                <ObjectStatus text="{session>_qtdMesesTexto}" state="{session>_qtdMesesState}"/>
+                                <ObjectStatus text="{session>_primeiroMesTexto}" state="{session>_primeiroMesState}"/>
+                                <Button text="Ver meses" icon="sap-icon://calendar" type="Transparent" press="onAbrirMesesInsumo"/>
                             </cells>
                         </ColumnListItem>
                     </items>

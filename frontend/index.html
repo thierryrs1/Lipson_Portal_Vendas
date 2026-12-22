@@ -133,6 +133,30 @@
             line-height: 1.3 !important;
         }
 
+        .spsMesChipWrap {
+            gap: 0.25rem;
+        }
+
+        .spsMesChip {
+            display: inline-block;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            padding: 1px 6px !important;
+            font-size: 0.72rem !important;
+            font-variant-numeric: tabular-nums;
+            color: #1e293b !important;
+            white-space: nowrap;
+            line-height: 1.35 !important;
+        }
+
+        .spsMesChipFalta {
+            background: #fef2f2 !important;
+            border-color: #fca5a5 !important;
+            color: #991b1b !important;
+            font-weight: 600 !important;
+        }
+
         .spsTextSmall {
             font-size: 0.78rem !important;
             color: #334155 !important;
@@ -305,10 +329,10 @@
             font-size: 0.75rem;
         }
     </style>
-    <script src="app.js?v=20261222_6"></script>
+    <script src="app.js?v=20261222_8"></script>
     <script>
         (function () {
-            var BUILD = "20261222_6";
+            var BUILD = "20261222_8";
             var origFetch = window.fetch;
             if (origFetch) {
                 window.fetch = function (input, init) {

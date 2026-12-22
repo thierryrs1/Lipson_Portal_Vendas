@@ -1019,15 +1019,52 @@ sap.ui.define([
                 var meses = (r && r.meses) || [];
                 var linhas = ((r && r.linhas) || []).map(function (l) {
                     var sep = window.PortalApp.separarCodigoDeposito(l.codigo);
-                    var partes = meses.map(function (m) {
+                    var setFalta = {};
+                    (l.meses_falta || []).forEach(function (mf) { setFalta[mf] = true; });
+                    var chips = [];
+                    var partes = [];
+                    meses.forEach(function (m) {
                         var v = (l.meses && l.meses[m]) || 0;
-                        return v ? (window.PortalApp.rotMes(m) + ": " + window.PortalApp.fmtNum(v)) : null;
-                    }).filter(Boolean);
+                        if (v) {
+                            var rot = window.PortalApp.rotMes(m);
+                            var valFmt = window.PortalApp.fmtNum(v);
+                            var bFalta = !!setFalta[m];
+                            var txt = rot + ": " + valFmt;
+                            partes.push(txt);
+                            chips.push({
+                                mes: rot,
+                                valorFmt: valFmt,
+                                falta: bFalta,
+                                texto: txt,
+                                state: bFalta ? "Error" : "None"
+                            });
+                        }
+                    });
+                    if (Number(l.sem_data) > 0) {
+                        var sdFmt = window.PortalApp.fmtNum(l.sem_data);
+                        var txtSd = "sem data: " + sdFmt;
+                        partes.push(txtSd);
+                        chips.push({
+                            mes: "sem data",
+                            valorFmt: sdFmt,
+                            falta: !!l.sem_data_falta,
+                            texto: txtSd,
+                            state: l.sem_data_falta ? "Warning" : "None"
+                        });
+                    }
+                    var nFalta = chips.filter(function (c) { return c.falta; }).length;
+                    var primeiroFalta = chips.filter(function (c) { return c.falta; })[0];
+                    var primeiro = primeiroFalta || chips[0];
                     return Object.assign({}, l, {
                         _codItem: sep.item,
                         _deposito: sep.deposito,
                         _descLimpa: window.PortalApp.descLimpa(l.descricao),
-                        _mesesResumo: partes.join("  |  ") || "—"
+                        _mesesResumo: partes.join("  |  ") || "—",
+                        _mesesChips: chips,
+                        _qtdMesesTexto: nFalta > 0 ? (nFalta + " de " + chips.length + " c/ falta") : (chips.length + " mês(es)"),
+                        _qtdMesesState: nFalta > 0 ? "Error" : "Success",
+                        _primeiroMesTexto: primeiro ? primeiro.texto : "—",
+                        _primeiroMesState: primeiro ? primeiro.state : "None"
                     });
                 });
                 oModel.setProperty("/resumoMensalDados/mesesTexto", meses.map(window.PortalApp.rotMes).join(", ") || "—");
@@ -1037,6 +1074,66 @@ sap.ui.define([
             }).finally(function () {
                 if (oPage) { oPage.setBusy(false); }
             });
+        },
+
+        onAbrirMesesInsumo: function (oEvent) {
+            var that = this;
+            var oLinha = oEvent.getSource().getBindingContext("session").getObject();
+            if (!oLinha) { return; }
+            var aMeses = oLinha._mesesChips || [];
+            var oTbl = new Table({
+                noDataText: "Sem valores mensais para este insumo.",
+                columns: [
+                    new Column({ width: "120px", header: new Text({ text: "Mês" }) }),
+                    new Column({ hAlign: "End", header: new Text({ text: "Quantidade (" + (oLinha.um || "UN") + ")" }) }),
+                    new Column({ width: "130px", hAlign: "Center", header: new Text({ text: "Situação" }) })
+                ]
+            });
+            aMeses.forEach(function (m) {
+                oTbl.addItem(new ColumnListItem({
+                    vAlign: "Middle",
+                    cells: [
+                        new Text({ text: m.mes }).addStyleClass("spsBoldText"),
+                        new Text({ text: m.valorFmt }).addStyleClass(m.falta ? "spsNumRed" : "spsNumText"),
+                        new ObjectStatus({ text: m.falta ? "Com falta" : "OK", state: m.state })
+                    ]
+                }));
+            });
+            var dlg = new Dialog({
+                title: (oLinha._codItem || oLinha.codigo) + " [" + (oLinha._deposito || "—") + "] — " + (oLinha._descLimpa || ""),
+                contentWidth: "460px",
+                resizable: true,
+                draggable: true,
+                content: new VBox({
+                    class: "sapUiSmallMargin",
+                    items: [
+                        new HBox({
+                            wrap: "Wrap",
+                            class: "sapUiSmallMarginBottom",
+                            items: [
+                                new ObjectStatus({ text: "Disp.: " + window.PortalApp.fmtNum(oLinha.disponivel), state: "Information" }).addStyleClass("sapUiSmallMarginEnd"),
+                                new ObjectStatus({ text: "PCs: " + window.PortalApp.fmtNum(oLinha.pedidos), state: "Information" }).addStyleClass("sapUiSmallMarginEnd"),
+                                new ObjectStatus({ text: "Comprar: " + window.PortalApp.fmtNum(oLinha.comprar_total), state: Number(oLinha.comprar_total) > 0 ? "Error" : "Success" })
+                            ]
+                        }),
+                        oTbl
+                    ]
+                }),
+                beginButton: new Button({
+                    text: "Abrir Extrato",
+                    icon: "sap-icon://detail-view",
+                    type: "Emphasized",
+                    press: function () {
+                        dlg.close();
+                        that._model().setProperty("/extratoDados/codigoSelecionado", oLinha.codigo);
+                        that._navegarParaAba("extrato");
+                    }
+                }),
+                endButton: new Button({ text: "Fechar", press: function () { dlg.close(); } }),
+                afterClose: function () { if (dlg && !dlg.bIsDestroyed) { dlg.destroy(); } }
+            });
+            this.getView().addDependent(dlg);
+            dlg.open();
         },
 
         onExportarResumoMensalExcel: function () {
