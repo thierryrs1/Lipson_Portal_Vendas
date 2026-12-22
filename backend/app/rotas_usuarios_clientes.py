@@ -68,8 +68,8 @@ def _abrir_service_layer(u: db.Usuario, s) -> sap_conector.ServiceLayer:
     pwd_sl = cred[1] if cred else (c.get("senha") or "")
     if not usr_sl or not pwd_sl:
         raise HTTPException(
-            401,
-            "Sessão da Service Layer expirada em memória (o serviço foi reiniciado). Saia e faça login novamente no portal com seu usuário SAP (SUPERUSER = 'Y'), ou configure SL_USER e SL_PASS no .env."
+            428,
+            "Sessão da Service Layer expirada em memória (o serviço foi reiniciado). Saia e faça login novamente no portal com seu usuário SAP (SUPERUSER = 'Y' ou GESTOR), ou configure SL_USER e SL_PASS no .env."
         )
 
     sl = sap_conector.ServiceLayer(c["url"], c["company_db"], usr_sl, pwd_sl, c.get("verificar_ssl", False))
