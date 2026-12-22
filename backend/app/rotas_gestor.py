@@ -80,13 +80,19 @@ def por_mes(painel: list[dict]) -> list[dict]:
 
 @router.get("/api/gestor/resumo")
 def resumo(u=Depends(usuario_atual), s=Depends(get_db)):
+    from sqlalchemy import func
     hoje = dt.date.today()
     corte = dia_corte(s)
+    permitidos = clientes_permitidos(u, s)
+    if not permitidos:
+        return dict(clientes=[], meses=[], dia_corte_risco=corte)
+    cids = [c.id for c in permitidos]
+    sub = select(func.max(db.Importacao.id)).where(db.Importacao.cliente_id.in_(cids)).group_by(db.Importacao.cliente_id)
+    ultimas = {imp.cliente_id: imp for imp in s.scalars(select(db.Importacao).where(db.Importacao.id.in_(sub)))}
     clientes, total = [], {}
-    for c in clientes_permitidos(u, s):
-        imp = s.scalar(select(db.Importacao).where(db.Importacao.cliente_id == c.id).order_by(db.Importacao.id.desc()).limit(1))
+    for c in permitidos:
+        imp = ultimas.get(c.id)
         if imp is None:
-            clientes.append(dict(id=c.id, nome=c.nome, sem_carteira=True))
             continue
         out = servico.resultado(imp, s)
         meses = por_mes(out["painel"])
@@ -111,5 +117,6 @@ def resumo(u=Depends(usuario_atual), s=Depends(get_db)):
             valores={g: round(sum(p.get("valor") or 0 for p in out["painel"] if classe_mes(p, corte)[0] == g), 2) for g in GRUPOS + ("risco",)} if out.get("carga_sap") else None,
             faturado=round(sum(f["valor"] for f in out.get("faturados") or []), 2) if out.get("carga_sap") else None,
             meses_faturados=len({f["mes"] for f in out.get("faturados") or []})))
+    clientes.sort(key=lambda x: -(x["kpis"]["pas"] if x.get("kpis") else 0))
     meses_total = sorted(total.values(), key=lambda r: (r["mes"] == "sem data", r["mes"]))
     return dict(clientes=clientes, meses=meses_total, dia_corte_risco=corte)

@@ -1701,10 +1701,19 @@ sap.ui.define([
         // ==================== 8. VISÃO DO GESTOR ====================
         onCarregarGestor: function () {
             var oModel = this._model();
+            var oPage = this.byId("page_gestor");
+            if (oPage) {
+                oPage.setBusyIndicatorDelay(0);
+                oPage.setBusy(true);
+            }
             window.PortalApp.obterGestorResumo().then(function (r) {
                 oModel.setProperty("/gestorDados/clientes", (r && r.clientes) || []);
                 oModel.setProperty("/gestorDados/meses", (r && r.meses) || []);
-            }).catch(function () {});
+            }).catch(function (e) {
+                MessageToast.show((e && e.message) || "Erro ao carregar Visão do Gestor.");
+            }).finally(function () {
+                if (oPage) { oPage.setBusy(false); }
+            });
         },
 
         onAbrirClienteDoGestor: function (oEvent) {
