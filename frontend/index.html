@@ -282,49 +282,49 @@
 
         .spsLoginCard {
             background: #fff;
-            border: 1px solid #d5d5d5;
+            border: 1px solid #bfbfbf;
             border-radius: 3px;
-            box-shadow: 0 1px 4px rgba(0, 0, 0, .15);
-            padding: 52px 28px 44px;
-            min-height: 480px;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, .08);
+            padding: 36px 28px 34px;
+            min-height: 460px;
+            width: 340px;
             justify-content: center;
-        }
-
-        .spsLoginSchema {
-            font-size: 0.72rem;
-            color: #64748b !important;
-            margin-top: 22px;
-            font-family: Consolas, "Courier New", monospace;
         }
 
         .spsLoginTitulo {
             font-weight: bold;
-            font-size: 0.9rem;
-            color: #555 !important;
-            margin: 10px 0 22px;
+            font-size: 0.92rem;
+            color: #4a4a4a !important;
+            margin: 14px 0 20px;
         }
 
         .spsLoginInput {
-            margin-bottom: 12px;
+            margin-bottom: 10px;
+        }
+
+        .spsLoginInput .sapMInputBaseContentWrapper {
+            height: 2.5rem !important;
+            border-radius: 2px !important;
         }
 
         .spsLoginInput .sapMInputBaseInner {
             font-style: italic;
             font-size: 0.85rem;
+            height: 2.5rem !important;
         }
 
         .spsLoginDica {
-            font-size: 0.78rem;
+            font-size: 0.82rem;
             color: #333 !important;
-            margin: 4px 0 22px;
+            margin: 2px 0 22px;
         }
 
         .spsLoginBtn .sapMBtnInner {
             background: #cd5353 !important;
             border-color: #cd5353 !important;
             color: #fff !important;
-            border-radius: 2px;
-            height: 2.3rem !important;
+            border-radius: 3px;
+            height: 2.6rem !important;
         }
 
         .spsLoginBtn .sapMBtnInner:hover {
@@ -333,13 +333,20 @@
 
         .spsLoginBtn .sapMBtnContent {
             color: #fff !important;
-            font-size: 0.75rem;
+            font-size: 0.82rem;
+        }
+
+        .spsLoginSchema {
+            font-size: 0.72rem;
+            color: #64748b !important;
+            margin-top: 20px;
+            font-family: Consolas, "Courier New", monospace;
         }
     </style>
-    <script src="app.js?v=20261222_10"></script>
+    <script src="app.js?v=20261222_11"></script>
     <script>
         (function () {
-            var BUILD = "20261222_10";
+            var BUILD = "20261222_11";
             var origFetch = window.fetch;
             if (origFetch) {
                 window.fetch = function (input, init) {
