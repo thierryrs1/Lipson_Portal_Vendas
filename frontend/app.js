@@ -231,7 +231,8 @@ window.PortalApp = (function () {
             podeSimular: ["COMERCIAL", "CUSTOS"].indexOf(p) < 0,
             gestor: ["ADMIN", "PCP", "GESTOR", "COMPRADOR"].indexOf(p) >= 0 || nCli > 1,
             conexaoSap: p === "ADMIN",
-            superuserSap: !!(u && u.superuser_sap)
+            superuserSap: !!(u && u.superuser_sap),
+            podeGerirPerfis: !!(u && (u.superuser_sap || p === "ADMIN" || p === "GESTOR"))
         };
     }
 
@@ -978,6 +979,14 @@ window.PortalApp = (function () {
                 busca: ""
             },
 
+            // Gestão de Perfis de Usuários (SUPERUSER e GESTOR)
+            perfisDados: {
+                usuarios: [],
+                usuariosFiltrados: [],
+                busca: "",
+                filtroPerfil: ""
+            },
+
             // Visão do Gestor
             gestorDados: { clientes: [], meses: [] },
 
@@ -1115,6 +1124,9 @@ window.PortalApp = (function () {
         // Administração de Clientes por Usuário (@SPS_MATPLAN_CLIENTE via Service Layer)
         obterMatplanClientes: function () {
             return request("/api/admin/matplan-clientes");
+        },
+        obterUsuariosPerfis: function () {
+            return request("/api/admin/usuarios-perfis");
         },
         vincularMatplanClientes: function (userid, grupos) {
             return request("/api/admin/matplan-clientes", {

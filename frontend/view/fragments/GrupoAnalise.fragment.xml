@@ -1218,4 +1218,84 @@
         </content>
     </Page>
 
+    <!-- 11. ADMINISTRAÇÃO: PERFIS DE USUÁRIOS (SUPERUSER = 'Y' E GESTOR) -->
+    <Page id="page_usuarios_perfis" title="Perfis de Usuários (SAP — U_SPS_PerfilMatPlan)">
+        <headerContent>
+            <Button text="Atualizar lista do SAP" icon="sap-icon://refresh" press="onCarregarUsuariosPerfis"/>
+        </headerContent>
+        <content>
+            <VBox class="sapUiSmallMargin">
+                <MessageStrip
+                    text="Disponível para superusuários do SAP (SUPERUSER = 'Y' na OUSR) e usuários com perfil GESTOR. Cada alteração grava o campo U_SPS_PerfilMatPlan diretamente na OUSR via SAP Service Layer e atualiza a permissão do usuário imediatamente."
+                    type="Information"
+                    showIcon="true"
+                    class="sapUiSmallMarginBottom"/>
+
+                <Table id="tblUsuariosPerfis"
+                       items="{ path: 'session>/perfisDados/usuariosFiltrados', length: 2000 }"
+                       sticky="ColumnHeaders,HeaderToolbar"
+                       growing="true"
+                       growingThreshold="100"
+                       noDataText="Nenhum usuário encontrado na OUSR.">
+                    <headerToolbar>
+                        <OverflowToolbar>
+                            <Title text="Usuários ativos do SAP (OUSR)" level="H6"/>
+                            <ToolbarSpacer/>
+                            <SearchField width="260px"
+                                         placeholder="Buscar usuário ou nome..."
+                                         value="{session>/perfisDados/busca}"
+                                         liveChange="onFiltrarUsuariosPerfis"
+                                         search="onFiltrarUsuariosPerfis"/>
+                            <Select width="210px"
+                                    selectedKey="{session>/perfisDados/filtroPerfil}"
+                                    change="onFiltrarUsuariosPerfis">
+                                <core:Item key="" text="Todos os perfis"/>
+                                <core:Item key="ADMIN" text="Administrador"/>
+                                <core:Item key="PLANEJADOR" text="Planejador"/>
+                                <core:Item key="PCP" text="PCP"/>
+                                <core:Item key="GESTOR" text="Gestor / Diretoria"/>
+                                <core:Item key="COMPRADOR" text="Comprador"/>
+                                <core:Item key="COMERCIAL" text="Comercial (só leitura)"/>
+                                <core:Item key="CONSULTA" text="Consulta (só leitura)"/>
+                                <core:Item key="CUSTOS" text="Custos"/>
+                            </Select>
+                            <Button text="Limpar" type="Transparent" icon="sap-icon://clear-filter" press="onLimparFiltrosPerfis"/>
+                            <ObjectStatus text="{= (${session>/perfisDados/usuariosFiltrados} || []).length + ' usuário(s)' }" state="Information"/>
+                        </OverflowToolbar>
+                    </headerToolbar>
+                    <columns>
+                        <Column width="90px" hAlign="Center"><Text text="USERID"/></Column>
+                        <Column width="150px"><Text text="Usuário SAP"/></Column>
+                        <Column><Text text="Nome do Usuário"/></Column>
+                        <Column width="130px" hAlign="Center"><Text text="SUPERUSER"/></Column>
+                        <Column width="250px"><Text text="Perfil no Portal (U_SPS_PerfilMatPlan)"/></Column>
+                        <Column width="130px" hAlign="Center"><Text text="Ação"/></Column>
+                    </columns>
+                    <items>
+                        <ColumnListItem vAlign="Middle">
+                            <cells>
+                                <Text text="{session>userid}" class="spsNumText"/>
+                                <Text text="{session>user_code}" class="spsBoldText"/>
+                                <Text text="{session>nome}" class="spsTextSmall"/>
+                                <ObjectStatus text="{= ${session>superuser} ? 'SIM (ADMIN)' : 'NÃO' }" state="{= ${session>superuser} ? 'Success' : 'None' }"/>
+                                <Select width="225px"
+                                        selectedKey="{session>perfil}"
+                                        enabled="{= !${session>superuser} }"
+                                        items="{session>/matplanDados/perfis}">
+                                    <core:Item key="{session>key}" text="{session>text}"/>
+                                </Select>
+                                <Button text="Salvar"
+                                        icon="sap-icon://save"
+                                        type="Emphasized"
+                                        enabled="{= !${session>superuser} }"
+                                        tooltip="Gravar perfil na OUSR via Service Layer"
+                                        press="onSalvarPerfilLinha"/>
+                            </cells>
+                        </ColumnListItem>
+                    </items>
+                </Table>
+            </VBox>
+        </content>
+    </Page>
+
 </core:FragmentDefinition>

@@ -47,6 +47,15 @@ def _exigir_superuser_sap(u: db.Usuario, s) -> None:
         raise HTTPException(403, "Apenas superusuários do SAP podem acessar esta funcionalidade.")
 
 
+def _exigir_superuser_ou_gestor(u: db.Usuario, s) -> None:
+    if u.perfil in ("ADMIN", "GESTOR"):
+        return
+    info = sap_conector.clientes_do_usuario_hana(s, u.login, forcar=False)
+    if info and info.get("existe_ousr") and info.get("superuser"):
+        return
+    raise HTTPException(403, "Apenas superusuários do SAP (SUPERUSER = 'Y') ou usuários com perfil GESTOR podem gerenciar perfis de usuários.")
+
+
 def _abrir_service_layer(u: db.Usuario, s) -> sap_conector.ServiceLayer:
     from .main import obter_credencial_sl_sessao
     c = sap_conector.config(s, com_senha=True)
@@ -284,10 +293,40 @@ def remover_matplan_cliente(code: str, u=Depends(usuario_atual), s=Depends(get_d
     return dict(ok=True, mensagem=f"Vínculo {code_limpo} removido via Service Layer.")
 
 
+@router.get("/api/admin/usuarios-perfis")
+def listar_usuarios_perfis(u=Depends(usuario_atual), s=Depends(get_db)):
+    """Lista todos os usuários ativos da OUSR com seu perfil U_SPS_PerfilMatPlan (SUPERUSER ou GESTOR)."""
+    _exigir_superuser_ou_gestor(u, s)
+    con, cur = _con_hana_sap(s)
+    try:
+        cur.execute("""
+            SELECT "USERID", "USER_CODE", COALESCE("U_NAME", "USER_CODE") AS "NOME",
+                   IFNULL("SUPERUSER", 'N') AS "SUPERUSER",
+                   COALESCE(NULLIF(TRIM("U_SPS_PerfilMatPlan"), ''), 'CONSULTA') AS "PERFIL"
+            FROM "OUSR"
+            WHERE IFNULL("Locked", 'N') <> 'Y'
+            ORDER BY UPPER("USER_CODE")
+        """)
+        usuarios = [
+            dict(
+                userid=int(r[0]),
+                user_code=str(r[1] or "").strip(),
+                nome=str(r[2] or r[1] or "").strip(),
+                superuser=str(r[3] or "N").upper() == "Y",
+                perfil="ADMIN" if str(r[3] or "N").upper() == "Y" else (str(r[4] or "CONSULTA").strip().upper()),
+            )
+            for r in cur.fetchall()
+        ]
+        return dict(usuarios=usuarios, perfis=list(PERFIS))
+    finally:
+        cur.close()
+        con.close()
+
+
 @router.put("/api/admin/matplan-clientes/usuario/{userid}/perfil")
 def atualizar_perfil_usuario_sap(userid: int, dados: dict = Body(...), u=Depends(usuario_atual), s=Depends(get_db)):
     """Atualiza o campo U_SPS_PerfilMatPlan na OUSR via SAP Service Layer (PATCH /b1s/v1/Users({userid}))."""
-    _exigir_superuser_sap(u, s)
+    _exigir_superuser_ou_gestor(u, s)
     novo_perfil = str(dados.get("perfil") or "").strip().upper()
     if novo_perfil not in PERFIS:
         raise HTTPException(400, f"Perfil inválido: {novo_perfil}. Valores permitidos: {', '.join(PERFIS)}.")
@@ -299,6 +338,8 @@ def atualizar_perfil_usuario_sap(userid: int, dados: dict = Body(...), u=Depends
         if not row_u:
             raise HTTPException(404, f"Usuário SAP USERID={userid} não encontrado na OUSR.")
         user_code_alvo = str(row_u[0] or "").strip()
+        if str(row_u[1] or "N").upper() == "Y":
+            raise HTTPException(400, "Superusuários do SAP (SUPERUSER = 'Y') sempre possuem perfil ADMIN.")
     finally:
         cur.close()
         con.close()

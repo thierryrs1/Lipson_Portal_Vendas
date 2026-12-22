@@ -42,7 +42,8 @@ sap.ui.define([
         "vencer": "page_vencer",
         "simulador": "page_simulador",
         "gestor": "page_gestor",
-        "usuarios_clientes": "page_usuarios_clientes"
+        "usuarios_clientes": "page_usuarios_clientes",
+        "usuarios_perfis": "page_usuarios_perfis"
     };
 
     return Controller.extend("sps.portal.controller.Main", {
@@ -170,7 +171,7 @@ sap.ui.define([
                     oBind.filter(aFilters);
                 };
 
-                if (!oTable.getHeaderToolbar() && oTable.getId().indexOf("tblPainelPedidos") < 0 && oTable.getId().indexOf("tblInsumosCompras") < 0 && oTable.getId().indexOf("tblPedidosExtrato") < 0 && oTable.getId().indexOf("tblInsumosVencer") < 0 && oTable.getId().indexOf("tblMatplanVinculos") < 0) {
+                if (!oTable.getHeaderToolbar() && oTable.getId().indexOf("tblPainelPedidos") < 0 && oTable.getId().indexOf("tblInsumosCompras") < 0 && oTable.getId().indexOf("tblPedidosExtrato") < 0 && oTable.getId().indexOf("tblInsumosVencer") < 0 && oTable.getId().indexOf("tblMatplanVinculos") < 0 && oTable.getId().indexOf("tblUsuariosPerfis") < 0) {
                     var oSearch = new SearchField({
                         width: "260px",
                         placeholder: "Filtrar nesta tabela...",
@@ -331,6 +332,9 @@ sap.ui.define([
                 if (sSalva === "usuarios_clientes" && !u.superuser_sap) {
                     sSalva = "painel";
                 }
+                if (sSalva === "usuarios_perfis" && !u.superuser_sap && u.perfil !== "ADMIN" && u.perfil !== "GESTOR") {
+                    sSalva = "painel";
+                }
                 var sInicial = (sSalva && MAPA_PAGINAS[sSalva]) ? sSalva : "painel";
                 that._navegarParaAba(sInicial);
             }).catch(function () {
@@ -476,6 +480,7 @@ sap.ui.define([
                 case "simulador": this.onCarregarSimulador(); break;
                 case "gestor": this.onCarregarGestor(); break;
                 case "usuarios_clientes": this.onCarregarMatplanClientes(); break;
+                case "usuarios_perfis": this.onCarregarUsuariosPerfis(); break;
                 default: break;
             }
         },
@@ -1980,6 +1985,66 @@ sap.ui.define([
                     }
                 }
             );
+        },
+
+        // ==================== 11. PERFIS DE USUÁRIOS (SUPERUSER = 'Y' E GESTOR) ====================
+        onCarregarUsuariosPerfis: function () {
+            var that = this;
+            var oModel = this._model();
+            var oPage = this.byId("page_usuarios_perfis");
+            if (oPage) {
+                oPage.setBusyIndicatorDelay(0);
+                oPage.setBusy(true);
+            }
+            window.PortalApp.obterUsuariosPerfis().then(function (res) {
+                var usuarios = (res && res.usuarios) || [];
+                oModel.setProperty("/perfisDados/usuarios", usuarios);
+                that.onFiltrarUsuariosPerfis();
+            }).catch(function (e) {
+                that._tratarErroMatplanSL(e);
+            }).finally(function () {
+                if (oPage) { oPage.setBusy(false); }
+            });
+        },
+
+        onLimparFiltrosPerfis: function () {
+            var oModel = this._model();
+            oModel.setProperty("/perfisDados/busca", "");
+            oModel.setProperty("/perfisDados/filtroPerfil", "");
+            this.onFiltrarUsuariosPerfis();
+        },
+
+        onFiltrarUsuariosPerfis: function () {
+            var oModel = this._model();
+            var lista = oModel.getProperty("/perfisDados/usuarios") || [];
+            var q = String(oModel.getProperty("/perfisDados/busca") || "").trim().toLowerCase();
+            var fp = String(oModel.getProperty("/perfisDados/filtroPerfil") || "").trim().toUpperCase();
+
+            var filt = lista.filter(function (u) {
+                if (fp && String(u.perfil || "").toUpperCase() !== fp) { return false; }
+                if (!q) { return true; }
+                return [u.userid, u.user_code, u.nome, u.perfil].join(" ").toLowerCase().indexOf(q) >= 0;
+            });
+            oModel.setProperty("/perfisDados/usuariosFiltrados", filt);
+        },
+
+        onSalvarPerfilLinha: function (oEvent) {
+            var that = this;
+            var oUser = oEvent.getSource().getBindingContext("session").getObject();
+            if (!oUser || !oUser.userid || oUser.superuser) { return; }
+
+            var oPage = this.byId("page_usuarios_perfis");
+            if (oPage) {
+                oPage.setBusyIndicatorDelay(0);
+                oPage.setBusy(true);
+            }
+            window.PortalApp.atualizarPerfilUsuarioSap(Number(oUser.userid), oUser.perfil).then(function (res) {
+                MessageToast.show((res && res.mensagem) || "Perfil atualizado na OUSR via Service Layer!");
+                that.onCarregarUsuariosPerfis();
+            }).catch(function (e) {
+                if (oPage) { oPage.setBusy(false); }
+                that._tratarErroMatplanSL(e);
+            });
         },
 
         // ==================== SINCRONIZAÇÃO DIRETA SAP HANA ====================

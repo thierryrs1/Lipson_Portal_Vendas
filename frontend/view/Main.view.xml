@@ -70,8 +70,9 @@
                         <tnt:NavigationListItem text="Simular e ver impacto" icon="sap-icon://simulate" key="simulador" visible="{session>/menu/podeSimular}"/>
                         <tnt:NavigationListItem text="Visão do Gestor" icon="sap-icon://business-objects-experience" key="gestor" visible="{session>/menu/gestor}"/>
                     </tnt:NavigationListItem>
-                    <tnt:NavigationListItem text="Administração SAP" icon="sap-icon://key-user-settings" key="grp_admin_sap" expanded="true" visible="{session>/menu/superuserSap}">
+                    <tnt:NavigationListItem text="Administração SAP" icon="sap-icon://key-user-settings" key="grp_admin_sap" expanded="true" visible="{= !!${session>/menu/superuserSap} || !!${session>/menu/podeGerirPerfis} }">
                         <tnt:NavigationListItem text="Clientes por Usuário" icon="sap-icon://person-placeholder" key="usuarios_clientes" visible="{session>/menu/superuserSap}"/>
+                        <tnt:NavigationListItem text="Perfis de Usuários" icon="sap-icon://role" key="usuarios_perfis" visible="{session>/menu/podeGerirPerfis}"/>
                     </tnt:NavigationListItem>
                 </tnt:NavigationList>
             </tnt:SideNavigation>
