@@ -960,6 +960,17 @@ window.PortalApp = (function () {
                 vinculos: [],
                 vinculosFiltrados: [],
                 useridSelecionado: "",
+                perfilSelecionado: "CONSULTA",
+                perfis: [
+                    { key: "ADMIN", text: "Administrador" },
+                    { key: "PLANEJADOR", text: "Planejador" },
+                    { key: "PCP", text: "PCP" },
+                    { key: "GESTOR", text: "Gestor / Diretoria" },
+                    { key: "COMPRADOR", text: "Comprador" },
+                    { key: "COMERCIAL", text: "Comercial (só visualização)" },
+                    { key: "CONSULTA", text: "Consulta (só leitura)" },
+                    { key: "CUSTOS", text: "Custos" }
+                ],
                 usuarioSelecionadoEhSuper: false,
                 gruposSelecionados: [],
                 filtroUsuario: "",
@@ -1113,6 +1124,12 @@ window.PortalApp = (function () {
         },
         removerMatplanCliente: function (code) {
             return request("/api/admin/matplan-clientes/" + encodeURIComponent(code), { method: "DELETE" });
+        },
+        atualizarPerfilUsuarioSap: function (userid, perfil) {
+            return request("/api/admin/matplan-clientes/usuario/" + encodeURIComponent(userid) + "/perfil", {
+                method: "PUT",
+                body: JSON.stringify({ perfil: perfil })
+            });
         },
 
         // Sincronização SAP HANA

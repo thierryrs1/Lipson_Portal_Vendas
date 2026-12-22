@@ -370,10 +370,13 @@ def clientes_do_usuario_hana(s, login_sap: str, forcar: bool = False) -> dict | 
     try:
         cur = con.cursor()
         cur.execute(f'SET SCHEMA "{c["hana_schema"]}"')
-        cur.execute('SELECT "USER_CODE", "U_NAME", "SUPERUSER" FROM "OUSR" WHERE UPPER("USER_CODE") = UPPER(?)', (login_sap.strip(),))
+        cur.execute(
+            'SELECT "USER_CODE", "U_NAME", "SUPERUSER", COALESCE("U_SPS_PerfilMatPlan", \'\') FROM "OUSR" WHERE UPPER("USER_CODE") = UPPER(?)',
+            (login_sap.strip(),),
+        )
         row_u = cur.fetchone()
         if not row_u:
-            res_vazio = dict(existe_ousr=False, superuser=False, user_code=login_sap.strip(), nome_sap="", grupos=[])
+            res_vazio = dict(existe_ousr=False, superuser=False, user_code=login_sap.strip(), nome_sap="", perfil_sap="", grupos=[])
             _cache_clientes_usr[lg_key] = (agora_ts, res_vazio)
             return res_vazio
 
@@ -384,6 +387,7 @@ def clientes_do_usuario_hana(s, login_sap: str, forcar: bool = False) -> dict | 
             superuser=str(row_u[2] or "").upper() == "Y",
             user_code=str(row_u[0]),
             nome_sap=str(row_u[1] or row_u[0]).strip(),
+            perfil_sap=str(row_u[3] or "").strip().upper(),
             grupos=grupos,
         )
         _cache_clientes_usr[lg_key] = (agora_ts, res)

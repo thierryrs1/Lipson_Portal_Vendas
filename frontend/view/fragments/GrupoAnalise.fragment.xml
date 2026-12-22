@@ -1089,7 +1089,7 @@
                                 <VBox class="sapUiMediumMarginEnd sapUiTinyMarginBottom">
                                     <Label text="1. Usuário do SAP (OUSR):" required="true" class="sapUiTinyMarginBottom"/>
                                     <ComboBox id="cbMatplanUsuario"
-                                              width="360px"
+                                              width="340px"
                                               placeholder="Digite ou selecione o usuário SAP..."
                                               showSecondaryValues="true"
                                               filterSecondaryValues="true"
@@ -1101,6 +1101,26 @@
                                                        text="{session>user_code} — {session>nome}"
                                                        additionalText="{session>_infoAdicional}"/>
                                     </ComboBox>
+                                </VBox>
+
+                                <VBox class="sapUiMediumMarginEnd sapUiTinyMarginBottom">
+                                    <Label text="Perfil no Portal (U_SPS_PerfilMatPlan):" class="sapUiTinyMarginBottom"/>
+                                    <HBox alignItems="Center">
+                                        <Select id="selMatplanPerfil"
+                                                width="210px"
+                                                selectedKey="{session>/matplanDados/perfilSelecionado}"
+                                                enabled="{= !!${session>/matplanDados/useridSelecionado} &amp;&amp; !${session>/matplanDados/usuarioSelecionadoEhSuper} }"
+                                                items="{session>/matplanDados/perfis}"
+                                                class="sapUiTinyMarginEnd">
+                                            <core:Item key="{session>key}" text="{session>text}"/>
+                                        </Select>
+                                        <Button text="Salvar perfil"
+                                                type="Default"
+                                                icon="sap-icon://save"
+                                                enabled="{= !!${session>/matplanDados/useridSelecionado} &amp;&amp; !${session>/matplanDados/usuarioSelecionadoEhSuper} }"
+                                                tooltip="Grava U_SPS_PerfilMatPlan na OUSR via Service Layer"
+                                                press="onSalvarPerfilUsuarioSap"/>
+                                    </HBox>
                                 </VBox>
 
                                 <VBox class="sapUiMediumMarginEnd sapUiTinyMarginBottom">

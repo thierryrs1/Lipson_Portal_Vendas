@@ -1811,6 +1811,7 @@ sap.ui.define([
 
             var uObj = usuarios.filter(function (u) { return String(u.userid) === uid; })[0];
             oModel.setProperty("/matplanDados/usuarioSelecionadoEhSuper", !!(uObj && uObj.superuser));
+            oModel.setProperty("/matplanDados/perfilSelecionado", uObj ? (uObj.superuser ? "ADMIN" : (uObj.perfil || "CONSULTA")) : "CONSULTA");
 
             var jaVinculados = {};
             if (uid) {
@@ -1895,6 +1896,29 @@ sap.ui.define([
             } else {
                 MessageBox.error(msg);
             }
+        },
+
+        onSalvarPerfilUsuarioSap: function () {
+            var that = this;
+            var uid = this._resolverUseridMatplan();
+            if (!uid) {
+                MessageBox.warning("Selecione primeiro o usuário do SAP (OUSR).");
+                return;
+            }
+            var oSel = this.byId("selMatplanPerfil");
+            var sPerfil = (oSel && oSel.getSelectedKey()) || this._model().getProperty("/matplanDados/perfilSelecionado") || "CONSULTA";
+            var oPage = this.byId("page_usuarios_clientes");
+            if (oPage) {
+                oPage.setBusyIndicatorDelay(0);
+                oPage.setBusy(true);
+            }
+            window.PortalApp.atualizarPerfilUsuarioSap(Number(uid), sPerfil).then(function (res) {
+                MessageToast.show((res && res.mensagem) || "Perfil atualizado na OUSR via Service Layer!");
+                that.onCarregarMatplanClientes();
+            }).catch(function (e) {
+                if (oPage) { oPage.setBusy(false); }
+                that._tratarErroMatplanSL(e);
+            });
         },
 
         onVincularMatplanClientes: function () {

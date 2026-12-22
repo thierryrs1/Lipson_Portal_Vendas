@@ -129,7 +129,13 @@ def sincronizar_clientes_sap_usuario(u: db.Usuario, s, forcar: bool = False) -> 
         permitidos_objs.append(c)
 
     eh_super = bool(info.get("superuser"))
-    novo_perfil = "ADMIN" if eh_super else (u.perfil if u.perfil != "ADMIN" else "PLANEJADOR")
+    perfil_udf = str(info.get("perfil_sap") or "").strip().upper()
+    if eh_super:
+        novo_perfil = "ADMIN"
+    elif perfil_udf in PERFIS:
+        novo_perfil = perfil_udf
+    else:
+        novo_perfil = "CONSULTA"
     if u.perfil != novo_perfil:
         u.perfil = novo_perfil
         mudou = True

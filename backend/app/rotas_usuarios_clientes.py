@@ -15,7 +15,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy import select
 
 from . import db, sap_conector
-from .auth import get_db, usuario_atual
+from .auth import PERFIS, get_db, usuario_atual
 
 router = APIRouter()
 _lock_code = threading.Lock()
@@ -76,7 +76,9 @@ def listar_matplan_clientes(u=Depends(usuario_atual), s=Depends(get_db)):
     con, cur = _con_hana_sap(s)
     try:
         cur.execute("""
-            SELECT "USERID", "USER_CODE", COALESCE("U_NAME", "USER_CODE") AS "NOME", IFNULL("SUPERUSER", 'N') AS "SUPERUSER"
+            SELECT "USERID", "USER_CODE", COALESCE("U_NAME", "USER_CODE") AS "NOME",
+                   IFNULL("SUPERUSER", 'N') AS "SUPERUSER",
+                   COALESCE(NULLIF(TRIM("U_SPS_PerfilMatPlan"), ''), 'CONSULTA') AS "PERFIL"
             FROM "OUSR"
             WHERE IFNULL("Locked", 'N') <> 'Y'
             ORDER BY UPPER("USER_CODE")
@@ -87,6 +89,7 @@ def listar_matplan_clientes(u=Depends(usuario_atual), s=Depends(get_db)):
                 user_code=str(r[1] or "").strip(),
                 nome=str(r[2] or r[1] or "").strip(),
                 superuser=str(r[3] or "N").upper() == "Y",
+                perfil="ADMIN" if str(r[3] or "N").upper() == "Y" else (str(r[4] or "CONSULTA").strip().upper()),
             )
             for r in cur.fetchall()
         ]
@@ -126,7 +129,7 @@ def listar_matplan_clientes(u=Depends(usuario_atual), s=Depends(get_db)):
             for r in cur.fetchall()
         ]
 
-        return dict(usuarios=usuarios, grupos=grupos, vinculos=vinculos)
+        return dict(usuarios=usuarios, grupos=grupos, vinculos=vinculos, perfis=list(PERFIS))
     finally:
         cur.close()
         con.close()
@@ -279,3 +282,47 @@ def remover_matplan_cliente(code: str, u=Depends(usuario_atual), s=Depends(get_d
     s.commit()
 
     return dict(ok=True, mensagem=f"Vínculo {code_limpo} removido via Service Layer.")
+
+
+@router.put("/api/admin/matplan-clientes/usuario/{userid}/perfil")
+def atualizar_perfil_usuario_sap(userid: int, dados: dict = Body(...), u=Depends(usuario_atual), s=Depends(get_db)):
+    """Atualiza o campo U_SPS_PerfilMatPlan na OUSR via SAP Service Layer (PATCH /b1s/v1/Users({userid}))."""
+    _exigir_superuser_sap(u, s)
+    novo_perfil = str(dados.get("perfil") or "").strip().upper()
+    if novo_perfil not in PERFIS:
+        raise HTTPException(400, f"Perfil inválido: {novo_perfil}. Valores permitidos: {', '.join(PERFIS)}.")
+
+    con, cur = _con_hana_sap(s)
+    try:
+        cur.execute('SELECT "USER_CODE", IFNULL("SUPERUSER", \'N\') FROM "OUSR" WHERE "USERID" = ?', (int(userid),))
+        row_u = cur.fetchone()
+        if not row_u:
+            raise HTTPException(404, f"Usuário SAP USERID={userid} não encontrado na OUSR.")
+        user_code_alvo = str(row_u[0] or "").strip()
+    finally:
+        cur.close()
+        con.close()
+
+    sl = _abrir_service_layer(u, s)
+    try:
+        sl._req("PATCH", f"Users({int(userid)})", {"U_SPS_PerfilMatPlan": novo_perfil})
+    except sap_conector.ErroSAP as ex:
+        raise HTTPException(502, f"Service Layer recusou atualizar o perfil do usuário {user_code_alvo}: {ex}") from None
+    finally:
+        sl.logout()
+
+    sap_conector.invalidar_cache_clientes_usuario(user_code_alvo)
+    u_portal = s.scalar(select(db.Usuario).where(db.Usuario.login == user_code_alvo.lower()))
+    if u_portal:
+        from .auth import sincronizar_clientes_sap_usuario
+        sincronizar_clientes_sap_usuario(u_portal, s, forcar=True)
+
+    s.add(db.Auditoria(
+        usuario_id=u.id,
+        cliente_id=None,
+        acao="ousr_perfil_sl",
+        detalhe=json.dumps(dict(user_code=user_code_alvo, userid=int(userid), perfil=novo_perfil), ensure_ascii=False),
+    ))
+    s.commit()
+
+    return dict(ok=True, perfil=novo_perfil, mensagem=f"Perfil de {user_code_alvo} atualizado para {novo_perfil} no SAP via Service Layer.")
