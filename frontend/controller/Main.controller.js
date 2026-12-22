@@ -219,9 +219,10 @@ sap.ui.define([
 
                     var fnAbrirMenuColuna = function () {
                         var inpFiltro = new Input({
-                            width: "190px",
-                            placeholder: "Filter...",
+                            width: "100%",
+                            placeholder: "Digite para filtrar...",
                             value: mFiltrosColuna[sPath] || "",
+                            layoutData: new sap.m.FlexItemData({ growFactor: 1 }),
                             liveChange: function (oEvt) {
                                 var sVal = oEvt.getParameter("value") || "";
                                 mFiltrosColuna[sPath] = sVal;
@@ -238,41 +239,51 @@ sap.ui.define([
                         var oPop = new Popover({
                             placement: "Bottom",
                             showHeader: false,
-                            contentWidth: "240px",
+                            contentWidth: "260px",
+                            horizontalScrolling: false,
+                            verticalScrolling: false,
                             content: new VBox({
-                                class: "sapUiTinyMargin",
+                                width: "100%",
                                 items: [
                                     new HBox({
+                                        width: "100%",
                                         alignItems: "Center",
-                                        class: "sapUiTinyMarginBottom",
                                         items: [
-                                            new sap.ui.core.Icon({ src: "sap-icon://filter", size: "0.9rem" }).addStyleClass("sapUiTinyMarginEnd"),
-                                            new Label({ text: "Filter", design: "Bold" }).addStyleClass("sapUiTinyMarginEnd"),
+                                            new sap.ui.core.Icon({ src: "sap-icon://filter", size: "0.9rem", color: "#0070f2" }).addStyleClass("sapUiTinyMarginEnd"),
+                                            new Label({ text: "Filtrar:", design: "Bold" }).addStyleClass("sapUiTinyMarginEnd"),
                                             inpFiltro
                                         ]
-                                    }),
+                                    }).addStyleClass("sapUiTinyMarginBottom"),
                                     new HBox({
+                                        width: "100%",
                                         justifyContent: "SpaceBetween",
+                                        alignItems: "Center",
                                         items: [
-                                            new Button({
-                                                icon: "sap-icon://sort-ascending",
-                                                tooltip: "Ordenar crescente (A→Z)",
-                                                type: "Transparent",
-                                                press: function () {
-                                                    var oBind = oTable.getBinding("items");
-                                                    if (oBind) { oBind.sort(new Sorter(sPath, false)); }
-                                                    oPop.close();
-                                                }
-                                            }),
-                                            new Button({
-                                                icon: "sap-icon://sort-descending",
-                                                tooltip: "Ordenar decrescente (Z→A)",
-                                                type: "Transparent",
-                                                press: function () {
-                                                    var oBind = oTable.getBinding("items");
-                                                    if (oBind) { oBind.sort(new Sorter(sPath, true)); }
-                                                    oPop.close();
-                                                }
+                                            new HBox({
+                                                items: [
+                                                    new Button({
+                                                        icon: "sap-icon://sort-ascending",
+                                                        text: "A-Z",
+                                                        tooltip: "Ordenar crescente",
+                                                        type: "Transparent",
+                                                        press: function () {
+                                                            var oBind = oTable.getBinding("items");
+                                                            if (oBind) { oBind.sort(new Sorter(sPath, false)); }
+                                                            oPop.close();
+                                                        }
+                                                    }),
+                                                    new Button({
+                                                        icon: "sap-icon://sort-descending",
+                                                        text: "Z-A",
+                                                        tooltip: "Ordenar decrescente",
+                                                        type: "Transparent",
+                                                        press: function () {
+                                                            var oBind = oTable.getBinding("items");
+                                                            if (oBind) { oBind.sort(new Sorter(sPath, true)); }
+                                                            oPop.close();
+                                                        }
+                                                    })
+                                                ]
                                             }),
                                             new Button({
                                                 text: "Limpar",
@@ -287,7 +298,7 @@ sap.ui.define([
                                         ]
                                     })
                                 ]
-                            }),
+                            }).addStyleClass("sapUiSmallMargin"),
                             afterClose: function () {
                                 if (oPop && !oPop.bIsDestroyed) { oPop.destroy(); }
                             }
