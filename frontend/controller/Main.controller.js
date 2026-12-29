@@ -2283,10 +2283,9 @@ sap.ui.define([
             this._popSap = new Popover({
                 title: "Progresso da Sincronização SAP",
                 placement: "Bottom",
-                contentWidth: "440px",
+                contentWidth: "460px",
                 horizontalScrolling: false,
                 content: new VBox({
-                    width: "100%",
                     items: [
                         new sap.m.ProgressIndicator({
                             percentValue: "{= Number(${session>/sapProgresso/percentual} || 0) }",
