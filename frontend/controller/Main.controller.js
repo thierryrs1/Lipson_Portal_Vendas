@@ -2267,13 +2267,15 @@ sap.ui.define([
             var that = this;
             var oList = new sap.m.List({
                 noDataText: "Aguardando etapas do SAP...",
+                showSeparators: "Inner",
                 items: {
                     path: "session>/sapPassosLista",
                     templateShareable: false,
                     template: new sap.m.StandardListItem({
                         title: "{session>etapa}",
+                        wrapping: true,
                         icon: "{= ${session>concluido} ? 'sap-icon://accept' : 'sap-icon://synchronize' }",
-                        info: "{= ${session>concluido} ? 'Concluído' : 'Em andamento' }",
+                        info: "{= ${session>concluido} ? 'OK' : 'Atual' }",
                         infoState: "{= ${session>concluido} ? 'Success' : 'Information' }"
                     })
                 }
@@ -2281,9 +2283,10 @@ sap.ui.define([
             this._popSap = new Popover({
                 title: "Progresso da Sincronização SAP",
                 placement: "Bottom",
-                contentWidth: "380px",
+                contentWidth: "440px",
+                horizontalScrolling: false,
                 content: new VBox({
-                    class: "sapUiSmallMargin",
+                    width: "100%",
                     items: [
                         new sap.m.ProgressIndicator({
                             percentValue: "{= Number(${session>/sapProgresso/percentual} || 0) }",
@@ -2293,11 +2296,12 @@ sap.ui.define([
                             width: "100%"
                         }).addStyleClass("sapUiTinyMarginBottom"),
                         new Text({
+                            wrapping: true,
                             text: "{= 'Etapa atual: ' + (${session>/sapProgresso/etapa} || 'Iniciando...') + (${session>/sapProgresso/segundos} ? ' (' + ${session>/sapProgresso/segundos} + 's)' : '') }"
                         }).addStyleClass("spsSubText sapUiSmallMarginBottom"),
                         oList
                     ]
-                }),
+                }).addStyleClass("sapUiSmallMargin"),
                 afterClose: function () {
                     if (that._popSap && !that._popSap.bIsDestroyed) {
                         that._popSap.destroy();
