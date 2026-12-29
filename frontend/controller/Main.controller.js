@@ -233,8 +233,8 @@ sap.ui.define([
                             liveChange: function (oEvt) {
                                 var sVal = oEvt.getParameter("value") || "";
                                 mFiltrosColuna[sPath] = sVal;
-                                if (oHdr.setText) {
-                                    oHdr.setText(sVal.trim() ? (sTituloBase + " ▽") : sTituloBase);
+                                if (oHdr.toggleStyleClass) {
+                                    oHdr.toggleStyleClass("spsColFiltrada", !!sVal.trim());
                                 }
                                 fnAplicarFiltrosTabela();
                             },
@@ -297,7 +297,7 @@ sap.ui.define([
                                                 type: "Transparent",
                                                 press: function () {
                                                     delete mFiltrosColuna[sPath];
-                                                    if (oHdr.setText) { oHdr.setText(sTituloBase); }
+                                                    if (oHdr.removeStyleClass) { oHdr.removeStyleClass("spsColFiltrada"); }
                                                     fnAplicarFiltrosTabela();
                                                     oPop.close();
                                                 }
