@@ -164,7 +164,14 @@ sap.ui.define([
                             path: sPath,
                             test: function (vCampo) {
                                 if (vCampo === null || vCampo === undefined) { return false; }
-                                return String(vCampo).toLowerCase().indexOf(sVal) >= 0;
+                                var sRaw = String(vCampo).toLowerCase();
+                                if (sRaw.indexOf(sVal) >= 0) { return true; }
+                                // Se o campo estiver em ISO (YYYY-MM-DD), também compara no formato pt-BR (dd/mm/yyyy)
+                                if (/^\d{4}-\d{2}-\d{2}/.test(sRaw) && window.PortalApp && window.PortalApp.fmtData) {
+                                    var sBr = String(window.PortalApp.fmtData(sRaw)).toLowerCase();
+                                    if (sBr.indexOf(sVal) >= 0) { return true; }
+                                }
+                                return false;
                             }
                         }));
                     });
