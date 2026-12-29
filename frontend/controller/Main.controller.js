@@ -937,7 +937,13 @@ sap.ui.define([
             var cid = oLinha.cliente_id || this._cid();
             var motivos = this._model().getProperty("/motivosPV") || [];
 
-            var inpData = new Input({ value: oLinha.entrega_considerada || oLinha.entrega_pdv || "", placeholder: "AAAA-MM-DD" });
+            var inpData = new sap.m.DatePicker({
+                value: oLinha.entrega_considerada || oLinha.entrega_pdv || "",
+                valueFormat: "yyyy-MM-dd",
+                displayFormat: "dd/MM/yyyy",
+                placeholder: "dd/mm/aaaa",
+                width: "100%"
+            });
             var selMot = new Select({
                 width: "100%",
                 items: motivos.map(function (m) { return new Item({ key: m.key, text: m.text }); })
@@ -948,17 +954,16 @@ sap.ui.define([
                 title: "Mudar data do Pedido de Venda — " + oLinha.pa,
                 contentWidth: "460px",
                 content: new VBox({
-                    class: "sapUiSmallMargin",
                     items: [
-                        new Text({ text: "Pedido " + oLinha._pedidoCurto + " · Entrega atual: " + oLinha._entregaPdvFmt + " · Previsão: " + oLinha._previsaoFmt, class: "sapUiSmallMarginBottom" }),
-                        new Label({ text: "Nova data de entrega (AAAA-MM-DD)" }),
+                        new Text({ text: "Pedido " + oLinha._pedidoCurto + " · Entrega atual: " + oLinha._entregaPdvFmt + " · Previsão: " + oLinha._previsaoFmt }).addStyleClass("sapUiSmallMarginBottom"),
+                        new Label({ text: "Nova data de entrega" }),
                         inpData,
-                        new Label({ text: "Motivo", class: "sapUiSmallMarginTop" }),
+                        new Label({ text: "Motivo" }).addStyleClass("sapUiSmallMarginTop"),
                         selMot,
-                        new Label({ text: "Observação", class: "sapUiSmallMarginTop" }),
+                        new Label({ text: "Observação" }).addStyleClass("sapUiSmallMarginTop"),
                         inpObs
                     ]
-                }),
+                }).addStyleClass("sapUiSmallMargin"),
                 beginButton: new Button({
                     text: "Gravar nova data",
                     type: "Emphasized",
