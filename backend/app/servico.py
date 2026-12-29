@@ -65,7 +65,7 @@ def _get_entradas_mem(imp: db.Importacao) -> dict:
     e = imp.get_entradas()
     with _lock:
         if len(_entradas_cache) > 80:
-            for k in sorted(_entradas_cache)[:-40]:
+            for k in sorted(_entradas_cache, key=lambda x: (0, int(x)) if isinstance(x, int) else (1, str(x)))[:-40]:
                 _entradas_cache.pop(k, None)
         _entradas_cache[iid] = e
     return e
