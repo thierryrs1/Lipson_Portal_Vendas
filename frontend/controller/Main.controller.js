@@ -2206,13 +2206,22 @@ sap.ui.define([
             }).catch(function () {});
         },
 
-        onBuscarSap: function () {
+        onBuscarSap: function (oEvent) {
             var that = this;
             var oModel = this._model();
+            var oProgAtual = oModel.getProperty("/sapProgresso") || {};
+            if (oProgAtual.rodando) {
+                this._abrirPopoverProgressoSap(oEvent ? oEvent.getSource() : this.byId("btnSincronizarSap"));
+                return;
+            }
+            this._passosSap = [];
+            this._ultimaEtapaSap = "";
+            oModel.setProperty("/sapPassosLista", []);
             MessageToast.show("Iniciando sincronização rápida em memória com o SAP HANA...");
             window.PortalApp.buscarSapAgora().then(function (res) {
                 if (res && res.progresso) {
                     oModel.setProperty("/sapProgresso", res.progresso);
+                    that._registrarPassoSap(res.progresso);
                 }
                 if (res && res.em_andamento) {
                     if (res.ok === false) {
@@ -2232,6 +2241,74 @@ sap.ui.define([
             });
         },
 
+        _registrarPassoSap: function (prog) {
+            if (!prog || !prog.etapa) { return; }
+            if (!this._passosSap) { this._passosSap = []; }
+            var sEtapa = String(prog.etapa).trim();
+            if (sEtapa && sEtapa !== this._ultimaEtapaSap) {
+                this._passosSap.forEach(function (p) { p.concluido = true; });
+                this._passosSap.push({
+                    etapa: sEtapa,
+                    percentual: Number(prog.percentual || 0),
+                    concluido: !prog.rodando
+                });
+                this._ultimaEtapaSap = sEtapa;
+            } else if (!prog.rodando && this._passosSap.length) {
+                this._passosSap.forEach(function (p) { p.concluido = true; });
+            }
+            this._model().setProperty("/sapPassosLista", this._passosSap.slice());
+        },
+
+        _abrirPopoverProgressoSap: function (oBotao) {
+            if (this._popSap && !this._popSap.bIsDestroyed && this._popSap.isOpen()) {
+                this._popSap.close();
+                return;
+            }
+            var that = this;
+            var oList = new sap.m.List({
+                noDataText: "Aguardando etapas do SAP...",
+                items: {
+                    path: "session>/sapPassosLista",
+                    templateShareable: false,
+                    template: new sap.m.StandardListItem({
+                        title: "{session>etapa}",
+                        icon: "{= ${session>concluido} ? 'sap-icon://accept' : 'sap-icon://synchronize' }",
+                        info: "{= ${session>concluido} ? 'Concluído' : 'Em andamento' }",
+                        infoState: "{= ${session>concluido} ? 'Success' : 'Information' }"
+                    })
+                }
+            });
+            this._popSap = new Popover({
+                title: "Progresso da Sincronização SAP",
+                placement: "Bottom",
+                contentWidth: "380px",
+                content: new VBox({
+                    class: "sapUiSmallMargin",
+                    items: [
+                        new sap.m.ProgressIndicator({
+                            percentValue: "{= Number(${session>/sapProgresso/percentual} || 0) }",
+                            displayValue: "{= (${session>/sapProgresso/percentual} || 0) + '%' }",
+                            showValue: true,
+                            state: "Information",
+                            width: "100%"
+                        }).addStyleClass("sapUiTinyMarginBottom"),
+                        new Text({
+                            text: "{= 'Etapa atual: ' + (${session>/sapProgresso/etapa} || 'Iniciando...') + (${session>/sapProgresso/segundos} ? ' (' + ${session>/sapProgresso/segundos} + 's)' : '') }"
+                        }).addStyleClass("spsSubText sapUiSmallMarginBottom"),
+                        oList
+                    ]
+                }),
+                afterClose: function () {
+                    if (that._popSap && !that._popSap.bIsDestroyed) {
+                        that._popSap.destroy();
+                    }
+                    that._popSap = null;
+                }
+            });
+            this.getView().addDependent(this._popSap);
+            this._popSap.openBy(oBotao || this.byId("btnSincronizarSap"));
+        },
+
         _iniciarPollingSap: function () {
             if (this._timerSap || this._sapPollingAtivo) { return; }
             var that = this;
@@ -2243,6 +2320,7 @@ sap.ui.define([
                 window.PortalApp.obterProgressoSap().then(function (prog) {
                     if (!that._sapPollingAtivo) { return; }
                     oModel.setProperty("/sapProgresso", prog || {});
+                    that._registrarPassoSap(prog);
                     if (!prog || !prog.rodando) {
                         that._sapPollingAtivo = false;
                         that._timerSap = null;
