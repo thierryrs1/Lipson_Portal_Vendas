@@ -2233,14 +2233,18 @@ sap.ui.define([
         },
 
         _iniciarPollingSap: function () {
-            if (this._timerSap) { return; }
+            if (this._timerSap || this._sapPollingAtivo) { return; }
             var that = this;
             var oModel = this._model();
-            this._timerSap = setInterval(function () {
+            this._sapPollingAtivo = true;
+
+            var fnCiclo = function () {
+                if (!that._sapPollingAtivo) { return; }
                 window.PortalApp.obterProgressoSap().then(function (prog) {
+                    if (!that._sapPollingAtivo) { return; }
                     oModel.setProperty("/sapProgresso", prog || {});
                     if (!prog || !prog.rodando) {
-                        clearInterval(that._timerSap);
+                        that._sapPollingAtivo = false;
                         that._timerSap = null;
                         that._posCargaConcluida();
                         if (prog && prog.ok === false) {
@@ -2248,9 +2252,17 @@ sap.ui.define([
                         } else if (prog && prog.ok === true) {
                             MessageBox.success(prog.mensagem || "Sincronização SAP concluída!");
                         }
+                        return;
                     }
-                }).catch(function () {});
-            }, 1000);
+                    that._timerSap = setTimeout(fnCiclo, 1000);
+                }).catch(function () {
+                    if (that._sapPollingAtivo) {
+                        that._timerSap = setTimeout(fnCiclo, 2000);
+                    }
+                });
+            };
+
+            this._timerSap = setTimeout(fnCiclo, 1000);
         },
 
         _posCargaConcluida: function () {
