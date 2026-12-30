@@ -39,8 +39,8 @@ def status(s) -> dict:
     c = sap_conector.config(s)
     if not c.get("gravar_ativo"):
         return dict(ativo=False, motivo="A gravação no SAP está desligada (Conexão SAP e E-mail → Permitir gravar datas no SAP).")
-    if c.get("modo") != "SERVICE_LAYER" or not c.get("url"):
-        return dict(ativo=False, motivo="A gravação no SAP precisa da conexão pelo Service Layer configurada.")
+    if not c.get("url"):
+        return dict(ativo=False, motivo="A gravação no SAP precisa da URL da Service Layer (SL_URL) configurada no .env.")
     return dict(ativo=True, motivo="")
 
 
