@@ -55,12 +55,45 @@ def status_op(s) -> dict:
     return dict(ativo=True, motivo="")
 
 
-def _sl(s):
+MOTIVOS_ORDR = {
+    "Pedido do cliente (nova data solicitada)": "1",
+    "Falta de matéria-prima / embalagem": "2",
+    "Atraso do fornecedor (pedido de compra)": "3",
+    "Atraso no envio de insumo pelo cliente": "4",
+    "Capacidade / reprogramação da produção": "5",
+    "Alinhamento comercial com o cliente": "6",
+    "Outro": "7",
+}
+
+
+def _codigo_motivo_pv(motivo: str) -> str:
+    m = str(motivo or "").strip()
+    if m in MOTIVOS_ORDR:
+        return MOTIVOS_ORDR[m]
+    if m in MOTIVOS_ORDR.values():
+        return m
+    m_low = m.lower()
+    for rotulo, cod in MOTIVOS_ORDR.items():
+        if rotulo.lower() == m_low or rotulo.lower().startswith(m_low):
+            return cod
+    return "7"
+
+
+def _sl(s, u=None):
     st = status(s)
     if not st["ativo"]:
         raise ErroGravacao(st["motivo"])
     c = sap_conector.config(s, com_senha=True)
-    sl = sap_conector.ServiceLayer(c["url"], c["company_db"], c["usuario"], c["senha"], c.get("verificar_ssl", True))
+    usr_sl = (c.get("usuario") or "").strip()
+    pwd_sl = c.get("senha") or ""
+    if (not usr_sl or not pwd_sl) and u is not None:
+        from .main import obter_credencial_sl_sessao
+        cred = obter_credencial_sl_sessao(u.id)
+        if cred:
+            usr_sl, pwd_sl = cred[0], cred[1]
+    if not usr_sl or not pwd_sl:
+        raise ErroGravacao("Sessão da Service Layer expirada em memória. Saia e faça login novamente no portal, ou configure SL_USER e SL_PASS no .env.")
+    sl = sap_conector.ServiceLayer(c["url"], c["company_db"], usr_sl, pwd_sl, c.get("verificar_ssl", False))
     sl.login()
     return sl
 
@@ -242,7 +275,7 @@ def gravar_linha(s, u, obj: str, numero: str, linha, data: dt.date, motivo: str,
         raise ErroGravacao("Linha do documento não informada na carga (coluna Linha).")
     sl = None
     try:
-        sl = _sl(s)
+        sl = _sl(s, u)
         d = _documento(sl, obj, numero, doc_entry)
         de = d[OBJ[obj]["chave"]]
         lin, etag = _linha_ao_vivo(sl, obj, de, int(linha), item, antes)
@@ -251,7 +284,11 @@ def gravar_linha(s, u, obj: str, numero: str, linha, data: dt.date, motivo: str,
             s.commit()
             return dict(ok=True, mensagem=f"O SAP já estava com {data:%d/%m/%Y} nessa linha.")
         # nunca usar B1S-ReplaceCollectionsOnPatch aqui: ele APAGA as linhas que não vierem no corpo
-        sl._req_h("PATCH", f"{OBJ[obj]['ent']}({de})", dict(DocumentLines=[dict(LineNum=int(linha), ShipDate=data.isoformat())]),
+        payload = dict(DocumentLines=[dict(LineNum=int(linha), ShipDate=data.isoformat())])
+        if obj == "PV":
+            payload["U_SPS_Motivo"] = _codigo_motivo_pv(motivo)
+            payload["U_SPS_Obs"] = str(obs or "")
+        sl._req_h("PATCH", f"{OBJ[obj]['ent']}({de})", payload,
                   {"If-Match": etag} if etag else None)
         lin2, _e = _linha_ao_vivo(sl, obj, de, int(linha), item, None)
         gravada = str(lin2.get("ShipDate") or "")[:10]

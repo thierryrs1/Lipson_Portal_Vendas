@@ -827,7 +827,7 @@ sap.ui.define([
             });
 
             dlg = new Dialog({
-                title: oLinha.pa + " — " + oLinha._produtoLimpo + " (Pedido " + oLinha._pedidoCurto + ")",
+                title: oLinha.pa + " — " + oLinha._produtoLimpo + " (" + (oLinha.ped_lipson ? ("PV SAP " + oLinha.ped_lipson + " · Cli. " + oLinha._pedidoCurto) : ("Pedido " + oLinha._pedidoCurto)) + ")",
                 contentWidth: "1080px",
                 contentHeight: "620px",
                 resizable: true,
@@ -962,7 +962,7 @@ sap.ui.define([
                 contentWidth: "460px",
                 content: new VBox({
                     items: [
-                        new Text({ text: "Pedido " + oLinha._pedidoCurto + " · Entrega atual: " + oLinha._entregaPdvFmt + " · Previsão: " + oLinha._previsaoFmt }).addStyleClass("sapUiSmallMarginBottom"),
+                        new Text({ text: (oLinha.ped_lipson ? ("PV SAP " + oLinha.ped_lipson + " · ") : "") + "Pedido " + oLinha._pedidoCurto + " · Entrega atual: " + oLinha._entregaPdvFmt + " · Previsão: " + oLinha._previsaoFmt }).addStyleClass("sapUiSmallMarginBottom"),
                         new Label({ text: "Nova data de entrega" }),
                         inpData,
                         new Label({ text: "Motivo" }).addStyleClass("sapUiSmallMarginTop"),

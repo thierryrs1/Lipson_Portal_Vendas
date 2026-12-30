@@ -172,7 +172,10 @@
                     <items>
                         <ColumnListItem type="Active" vAlign="Middle" press="onAbrirDetalhePA">
                             <cells>
-                                <Text text="{session>_pedidoCurto}" class="spsMono"/>
+                                <VBox>
+                                    <Text text="{= ${session>ped_lipson} ? 'PV ' + ${session>ped_lipson} : ${session>_pedidoCurto} }" class="spsMono"/>
+                                    <Text text="{= ${session>ped_lipson} &amp;&amp; ${session>_pedidoCurto} &amp;&amp; ${session>_pedidoCurto} !== '—' ? ${session>_pedidoCurto} : '' }" visible="{= !!${session>ped_lipson} }" class="spsSubText"/>
+                                </VBox>
                                 <ObjectIdentifier title="{session>pa}" text="{= (${session>/todosClientes} &amp;&amp; ${session>cliente} ? ${session>cliente} + ' · ' : '') + ${session>_produtoLimpo} }"/>
                                 <Text text="{session>_qtdFmt}"/>
                                 <Text text="{session>_entregaPdvFmt}"/>
