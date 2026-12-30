@@ -150,7 +150,8 @@
                 </OverflowToolbar>
 
                 <!-- Tabela Principal do Painel de Pedidos -->
-                <Table id="tblPainelPedidos" items="{session>/painelFiltrado}" sticky="ColumnHeaders" noDataText="Nenhuma linha encontrada para os filtros selecionados." growing="true" growingThreshold="50">
+                <ScrollContainer horizontal="true" vertical="false" width="100%">
+                <Table id="tblPainelPedidos" items="{session>/painelFiltrado}" sticky="ColumnHeaders" noDataText="Nenhuma linha encontrada para os filtros selecionados." growing="true" growingThreshold="50" width="{= ${session>/filtroPainel/verMaisColunas} ? '2050px' : '100%' }">
                     <columns>
                         <Column width="95px"><Text text="Pedido"/></Column>
                         <Column><Text text="Produto (PA)"/></Column>
@@ -214,6 +215,7 @@
                         </ColumnListItem>
                     </items>
                 </Table>
+                </ScrollContainer>
             </VBox>
         </content>
     </Page>
