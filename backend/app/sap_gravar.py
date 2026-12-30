@@ -286,6 +286,7 @@ def gravar_linha(s, u, obj: str, numero: str, linha, data: dt.date, motivo: str,
         # nunca usar B1S-ReplaceCollectionsOnPatch aqui: ele APAGA as linhas que não vierem no corpo
         payload = dict(DocumentLines=[dict(LineNum=int(linha), ShipDate=data.isoformat())])
         if obj == "PV":
+            payload["DocDueDate"] = data.isoformat()
             payload["U_SPS_Motivo"] = _codigo_motivo_pv(motivo)
             payload["U_SPS_Obs"] = str(obs or "")
         sl._req_h("PATCH", f"{OBJ[obj]['ent']}({de})", payload,

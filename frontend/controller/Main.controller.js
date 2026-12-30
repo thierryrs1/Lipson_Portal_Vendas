@@ -999,7 +999,13 @@ sap.ui.define([
                             }
                             that._carregarCarteiraAtual(that._cid(), true);
                             setTimeout(function () {
-                                MessageBox.success((res.texto || "Data alterada!") + "\nMelhoram: " + (res.melhoraram || 0) + " · Pioram: " + (res.pioraram || 0));
+                                var sSapMsg = (res.sap && res.sap.mensagem) ? ("\n\nSAP: " + res.sap.mensagem) : "";
+                                var sTxt = (res.texto || "Data alterada!") + "\nMelhoram: " + (res.melhoraram || 0) + " · Pioram: " + (res.pioraram || 0) + sSapMsg;
+                                if (res.sap && res.sap.ok === false) {
+                                    MessageBox.warning(sTxt);
+                                } else {
+                                    MessageBox.success(sTxt);
+                                }
                             }, 80);
                         }).catch(function (e) {
                             if (dlg && !dlg.bIsDestroyed) { dlg.setBusy(false); }
