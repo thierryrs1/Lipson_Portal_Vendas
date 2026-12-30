@@ -894,7 +894,7 @@ window.PortalApp = (function () {
             painel: [],
             painelFiltrado: [],
             opcoesFiltroPainel: { clientes: [], pedidos: [], meses: [] },
-            filtroPainel: { busca: "", grupo: "todos", cliente: "", pedido: "", mes: "", soPriorizados: false, verMaisColunas: false },
+            filtroPainel: { busca: "", grupo: "todos", cliente: "", pedido: "", mes: "", tipo: "", soPriorizados: false, verMaisColunas: false },
             pendentes: [],
             detalhePA: null,
             mensagensPedidos: [],

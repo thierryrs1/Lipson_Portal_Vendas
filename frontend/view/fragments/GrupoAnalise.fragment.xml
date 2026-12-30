@@ -138,6 +138,11 @@
                     <Select selectedKey="{session>/filtroPainel/mes}" items="{session>/opcoesFiltroPainel/meses}" change="onFiltrarPainel" width="150px">
                         <core:Item key="{session>key}" text="{session>text}"/>
                     </Select>
+                    <Select selectedKey="{session>/filtroPainel/tipo}" change="onFiltrarPainel" width="160px">
+                        <core:Item key="" text="Todos os tipos"/>
+                        <core:Item key="PV" text="Pedido de Venda (PV)"/>
+                        <core:Item key="OP" text="Ordem de Prod. (OP)"/>
+                    </Select>
                     <CheckBox text="Mostrar mais colunas (fila, datas e decisões)" selected="{session>/filtroPainel/verMaisColunas}"/>
                     <Button text="Limpar filtros" icon="sap-icon://clear-filter" press="onLimparFiltrosPainel"/>
                     <ToolbarSpacer/>

@@ -446,6 +446,7 @@ sap.ui.define([
                 cliente: "",
                 pedido: "",
                 mes: "",
+                tipo: "",
                 soPriorizados: false,
                 verMaisColunas: bMais
             };
@@ -529,6 +530,7 @@ sap.ui.define([
                 cliente: "",
                 pedido: "",
                 mes: "",
+                tipo: "",
                 soPriorizados: false,
                 verMaisColunas: bMais
             });
@@ -552,6 +554,8 @@ sap.ui.define([
                 if (fp.cliente && p.cliente !== fp.cliente) { return false; }
                 if (fp.pedido && p.pedido_cliente !== fp.pedido) { return false; }
                 if (fp.mes && String(p.entrega_considerada || "").slice(0, 7) !== fp.mes) { return false; }
+                if (fp.tipo === "PV" && !p.ped_lipson) { return false; }
+                if (fp.tipo === "OP" && (p.ped_lipson || String(p._pedidoCurto || "").toUpperCase().indexOf("OP") !== 0)) { return false; }
                 if (!q) { return true; }
                 var txt = [p.pa, p.produto, p.pedido_cliente, p.cliente, p.situacao, p.o_que_falta].join(" ").toLowerCase();
                 return txt.indexOf(q) >= 0;
